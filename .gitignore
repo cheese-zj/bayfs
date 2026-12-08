@@ -1,0 +1,19 @@
+# Binaries
+/agentdrive
+/bin/
+*.exe
+*.test
+*.out
+
+# Local config, tokens, and workspaces
+.agentdrive/
+client_secret*.json
+*.db
+*.db-wal
+*.db-shm
+
+# OS / Editor
+.DS_Store
+._*
+.idea/
+.vscode/
