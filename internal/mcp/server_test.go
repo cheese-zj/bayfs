@@ -102,8 +102,8 @@ func TestMCPStdioEndToEnd(t *testing.T) {
 		} `json:"result"`
 	}
 	_ = json.Unmarshal([]byte(lines[1]), &resp2)
-	if len(resp2.Result.Tools) != 13 {
-		t.Fatalf("expected 13 MCP tools, got %d", len(resp2.Result.Tools))
+	if len(resp2.Result.Tools) != 18 {
+		t.Fatalf("expected 18 MCP tools, got %d", len(resp2.Result.Tools))
 	}
 
 	// Verify bounded Google Doc export read (id=6 -> lines[4]).

@@ -342,6 +342,39 @@ func (f *FakeBackend) UpdateContent(_ context.Context, id, mimeType string, r io
 	return cloneFile(meta), nil
 }
 
+func (f *FakeBackend) Move(_ context.Context, id, addParentID, removeParentID, newName string) (*File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	meta, ok := f.files[id]
+	if !ok {
+		return nil, fmt.Errorf("file %q not found", id)
+	}
+	if addParentID == "root" {
+		addParentID = f.rootID
+	}
+	if removeParentID == "root" {
+		removeParentID = f.rootID
+	}
+	if removeParentID != "" && removeParentID != addParentID {
+		filtered := make([]string, 0, len(meta.Parents))
+		for _, p := range meta.Parents {
+			if p != removeParentID {
+				filtered = append(filtered, p)
+			}
+		}
+		meta.Parents = filtered
+	}
+	if addParentID != "" && !slices.Contains(meta.Parents, addParentID) {
+		meta.Parents = append(meta.Parents, addParentID)
+	}
+	if newName != "" {
+		meta.Name = newName
+	}
+	meta.ModifiedTime = time.Now().UTC().Add(time.Millisecond)
+	f.recordChange(Change{FileID: id, File: meta})
+	return cloneFile(meta), nil
+}
+
 func (f *FakeBackend) Trash(_ context.Context, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -354,4 +387,18 @@ func (f *FakeBackend) Trash(_ context.Context, id string) error {
 	f.recomputeUsageLocked()
 	f.recordChange(Change{FileID: id, File: meta})
 	return nil
+}
+
+func (f *FakeBackend) Untrash(_ context.Context, id string) (*File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	meta, ok := f.files[id]
+	if !ok {
+		return nil, fmt.Errorf("file %q not found", id)
+	}
+	meta.Trashed = false
+	meta.ModifiedTime = time.Now().UTC().Add(time.Millisecond)
+	f.recomputeUsageLocked()
+	f.recordChange(Change{FileID: id, File: meta})
+	return cloneFile(meta), nil
 }

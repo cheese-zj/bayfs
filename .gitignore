@@ -17,3 +17,7 @@ client_secret*.json
 ._*
 .idea/
 .vscode/
+
+# TUI dependencies
+tui/node_modules/
+

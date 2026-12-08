@@ -24,16 +24,23 @@ Its core premise: many developers now hold 2 TB–30 TB of bundled Google Drive 
 ## High-Level Component Layout
 
 ```
-cmd/agentdrive/         Main binary entrypoint
+cmd/agentdrive/         Main Go binary entrypoint
 internal/
   config/               XDG paths, config.json, account profiles, OAuth client registry
   auth/                 BYO OAuth guided wizard, Downloads auto-detector, PKCE loopback server, token store
-  drive/                Drive Backend interface + real Google Drive v3 adapter + Drive-to-Markdown/CSV export
+  drive/                Drive Backend interface + Google Drive v3 adapter + FakeBackend + disk-persisted LocalMockBackend
   index/                Pure-Go SQLite metadata cache, Change Token incremental sync, path resolution & disambiguation
   workspace/            Git-like local workspace binding (.agentdrive/workspace.json), pull, status, diff, push, ignore rules
-  mcp/                  JSON-RPC 2.0 stdio MCP server exposing safe, token-efficient agent tools
-  cli/                  Cobra command tree, human & --json formatters
-skills/agentdrive/      Ready-to-mount agent skill (Claude Code, Codex, Antigravity, Gemini CLI)
+  organize/             Instant SQLite Drive audit, strict declarative plan validator, executor, and atomic rollback journal
+  mount/                Kext-free local WebDAV loopback server (SQLite browsing, LRU cache, Finder junk filter, 429 storm guard)
+  app/                  Shared service runtime consumed by CLI and MCP
+  mcp/                  JSON-RPC 2.0 stdio MCP server (18 tools with strict plan JSON schemas)
+  cli/                  Cobra command tree (`auth`, `accounts`, `ls`, `tree`, `audit`, `plan`, `mount`, `tui`, `workspace`, `demo`, `mcp`)
+tui/                    Interactive terminal UI powered by Vercel Labs `tui` (`Explorer`, `Audit`, `Plan & Rollback`, `Search`)
+skills/
+  agentdrive/           Core agent skill (Claude Code, Codex, Antigravity, Gemini CLI)
+  agentdrive-organizer/ 4-stage Meta-Prompting Drive Organizer playbook (Scout -> Taxonomist -> Verifier -> Executor)
+demos/meta-organizer/   Zero-OAuth runnable demo walkthrough
 ```
 
 ## Storage Layout

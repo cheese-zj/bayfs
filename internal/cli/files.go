@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -98,6 +99,54 @@ func newLsCmd(st *rootState) *cobra.Command {
 	}
 	cmd.Flags().IntVar(&limit, "limit", 200, "Max items to return")
 	cmd.Flags().BoolVar(&refresh, "refresh", false, "Run incremental metadata sync before listing")
+	return cmd
+}
+
+func newTreeCmd(st *rootState) *cobra.Command {
+	var (
+		maxDepth int
+		limit    int
+	)
+	cmd := &cobra.Command{
+		Use:   "tree [target]",
+		Short: "Print a recursive folder tree from the local SQLite index (instant, zero API calls)",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a, err := st.openApp()
+			if err != nil {
+				return err
+			}
+			defer a.Close()
+
+			target := "/"
+			if len(args) == 1 {
+				target = args[0]
+			}
+			items, err := a.Tree(runContext(cmd), target, maxDepth, limit)
+			if err != nil {
+				return err
+			}
+			if st.jsonOut {
+				return st.printJSON(cmd.OutOrStdout(), items)
+			}
+			if len(items) == 0 {
+				fmt.Fprintln(cmd.OutOrStdout(), "(empty)")
+				return nil
+			}
+			out := cmd.OutOrStdout()
+			for _, it := range items {
+				indent := strings.Repeat("  ", max(0, it.Depth-1))
+				if it.IsFolder {
+					fmt.Fprintf(out, "%s%s/  (id:%s)\n", indent, it.Name, it.ID)
+				} else {
+					fmt.Fprintf(out, "%s%s  (%s, id:%s)\n", indent, it.Name, formatBytes(it.Size), it.ID)
+				}
+			}
+			return nil
+		},
+	}
+	cmd.Flags().IntVar(&maxDepth, "depth", 0, "Maximum recursion depth (0 = unlimited)")
+	cmd.Flags().IntVar(&limit, "limit", 500, "Maximum entries to return")
 	return cmd
 }
 

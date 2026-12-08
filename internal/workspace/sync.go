@@ -72,7 +72,11 @@ func Pull(ctx context.Context, ws *Workspace, acct config.Account, store *index.
 	}
 
 	ignore := LoadIgnoreMatcher(ws.RootDir)
-	res := &PullResult{}
+	res := &PullResult{
+		Downloaded: []string{},
+		Exported:   []string{},
+		Skipped:    []string{},
+	}
 	seenLocalPaths := make(map[string]string) // localRel -> remoteID
 
 	for _, item := range items {
@@ -284,7 +288,7 @@ func Status(ctx context.Context, ws *Workspace, acct config.Account, store *inde
 		}
 	}
 
-	var entries []StatusEntry
+	entries := []StatusEntry{}
 	handled := make(map[string]bool)
 
 	// Check all tracked files.
@@ -450,7 +454,7 @@ func Push(ctx context.Context, ws *Workspace, acct config.Account, store *index.
 		return nil, fmt.Errorf("push blocked by safety check:\n  - %s", strings.Join(blockers, "\n  - "))
 	}
 
-	res := &PushResult{DryRun: opts.DryRun}
+	res := &PushResult{DryRun: opts.DryRun, Actions: []PushAction{}}
 	folderCache := map[string]string{"": ws.Manifest.RemoteRootID}
 
 	for _, e := range filtered {

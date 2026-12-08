@@ -296,6 +296,29 @@ func (g *GoogleBackend) UpdateContent(ctx context.Context, id, mimeType string, 
 	return convertFile(updated), nil
 }
 
+// Move moves a file/folder between parents and/or renames it.
+func (g *GoogleBackend) Move(ctx context.Context, id, addParentID, removeParentID, newName string) (*File, error) {
+	meta := &gd.File{}
+	if newName != "" {
+		meta.Name = newName
+	}
+	call := g.svc.Files.Update(id, meta).
+		Context(ctx).
+		Fields(googleapi.Field(driveFileFields)).
+		SupportsAllDrives(true)
+	if addParentID != "" && addParentID != removeParentID {
+		call = call.AddParents(addParentID)
+	}
+	if removeParentID != "" && removeParentID != addParentID {
+		call = call.RemoveParents(removeParentID)
+	}
+	updated, err := call.Do()
+	if err != nil {
+		return nil, fmt.Errorf("move file %q: %w", id, err)
+	}
+	return convertFile(updated), nil
+}
+
 // Trash moves a file to Google Drive Trash. agentdrive never calls permanent Files.Delete.
 func (g *GoogleBackend) Trash(ctx context.Context, id string) error {
 	_, err := g.svc.Files.Update(id, &gd.File{Trashed: true}).
@@ -307,6 +330,19 @@ func (g *GoogleBackend) Trash(ctx context.Context, id string) error {
 		return fmt.Errorf("trash file %q: %w", id, err)
 	}
 	return nil
+}
+
+// Untrash restores a file from Google Drive Trash (used for plan rollbacks).
+func (g *GoogleBackend) Untrash(ctx context.Context, id string) (*File, error) {
+	updated, err := g.svc.Files.Update(id, &gd.File{Trashed: false, ForceSendFields: []string{"Trashed"}}).
+		Context(ctx).
+		Fields(googleapi.Field(driveFileFields)).
+		SupportsAllDrives(true).
+		Do()
+	if err != nil {
+		return nil, fmt.Errorf("untrash file %q: %w", id, err)
+	}
+	return convertFile(updated), nil
 }
 
 func copyLimited(dst io.Writer, src io.Reader, maxBytes int64) (int64, bool, error) {

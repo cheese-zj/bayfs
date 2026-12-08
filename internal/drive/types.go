@@ -119,5 +119,7 @@ type Backend interface {
 	Export(ctx context.Context, id, exportMime string, w io.Writer, maxBytes int64) (written int64, truncated bool, err error)
 	UploadNew(ctx context.Context, parentID, name, mimeType string, r io.Reader) (*File, error)
 	UpdateContent(ctx context.Context, id, mimeType string, r io.Reader) (*File, error)
+	Move(ctx context.Context, id, addParentID, removeParentID, newName string) (*File, error)
 	Trash(ctx context.Context, id string) error
+	Untrash(ctx context.Context, id string) (*File, error)
 }

@@ -36,7 +36,8 @@ Start here:
   1. agentdrive auth setup          (one-time ~2 min BYO OAuth guide)
   2. agentdrive auth login personal (isolated AgentDrive/ disk by default)
   3. agentdrive ls personal:/`,
-		SilenceUsage: true,
+		SilenceUsage:  true,
+		SilenceErrors: true,
 	}
 
 	root.PersistentFlags().BoolVar(&st.jsonOut, "json", false, "Output structured JSON")
@@ -49,13 +50,20 @@ Start here:
 		newAccountManageCmd(st),
 		newSyncCmd(st),
 		newLsCmd(st),
+		newTreeCmd(st),
 		newStatCmd(st),
 		newSearchCmd(st),
 		newReadCmd(st),
 		newMkdirCmd(st),
 		newUploadCmd(st),
+		newMvCmd(st),
 		newRmCmd(st),
+		newAuditCmd(st),
+		newPlanCmd(st),
+		newMountCmd(st),
+		newTuiCmd(st),
 		newWorkspaceCmd(st),
+		newDemoCmd(st),
 		newMCPCmd(st),
 		newVersionCmd(st),
 	)
@@ -87,6 +95,7 @@ func (st *rootState) openApp() (*app.App, error) {
 
 func (st *rootState) printJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
 }

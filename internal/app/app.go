@@ -16,6 +16,8 @@ import (
 	"github.com/jameszhao/agentdrive/internal/config"
 	"github.com/jameszhao/agentdrive/internal/drive"
 	"github.com/jameszhao/agentdrive/internal/index"
+	"github.com/jameszhao/agentdrive/internal/mount"
+	"github.com/jameszhao/agentdrive/internal/organize"
 	"github.com/jameszhao/agentdrive/internal/workspace"
 )
 
@@ -57,6 +59,9 @@ func (a *App) Close() error {
 }
 
 func (a *App) defaultBackendFactory(ctx context.Context, acct config.Account) (drive.Backend, error) {
+	if mockDir := strings.TrimSpace(os.Getenv(drive.EnvMockDir)); mockDir != "" {
+		return drive.NewLocalMockBackend(filepath.Join(mockDir, acct.Name))
+	}
 	ts, err := auth.TokenSourceForAccount(ctx, a.Paths, a.Config, acct)
 	if err != nil {
 		return nil, err
@@ -265,6 +270,81 @@ func (a *App) List(ctx context.Context, targetSpec string, limit int, refresh bo
 			itemPath = "/" + ch.Name
 		}
 		out = append(out, toListEntry(acct.Name, itemPath, ch))
+	}
+	return out, nil
+}
+
+// TreeEntry is one item in a recursive folder tree listing from local SQLite.
+type TreeEntry struct {
+	Account  string `json:"account"`
+	ID       string `json:"id"`
+	Path     string `json:"path"`
+	Name     string `json:"name"`
+	Depth    int    `json:"depth"`
+	IsFolder bool   `json:"is_folder"`
+	MimeType string `json:"mime_type"`
+	Size     int64  `json:"size"`
+}
+
+// Tree returns a deterministic depth-first listing of a remote folder from SQLite (zero API calls).
+func (a *App) Tree(ctx context.Context, targetSpec string, maxDepth, limit int) ([]TreeEntry, error) {
+	if limit <= 0 {
+		limit = 500
+	}
+	resolved, err := a.ResolveTarget(ctx, targetSpec, true)
+	if err != nil {
+		return nil, err
+	}
+	if !resolved.File.IsFolder() {
+		return []TreeEntry{{
+			Account:  resolved.Account.Name,
+			ID:       resolved.File.ID,
+			Path:     resolved.Path,
+			Name:     resolved.File.Name,
+			Depth:    0,
+			IsFolder: false,
+			MimeType: resolved.File.MimeType,
+			Size:     resolved.File.Size,
+		}}, nil
+	}
+
+	out := []TreeEntry{}
+	visited := map[string]bool{resolved.File.ID: true}
+	var walk func(folderID, prefix string, depth int) error
+	walk = func(folderID, prefix string, depth int) error {
+		if maxDepth > 0 && depth > maxDepth {
+			return nil
+		}
+		children, err := a.Store.ListChildren(resolved.Account.Name, folderID, false, 10000)
+		if err != nil {
+			return err
+		}
+		for _, ch := range children {
+			if len(out) >= limit {
+				return nil
+			}
+			fullPath := strings.TrimRight(prefix, "/") + "/" + ch.Name
+			out = append(out, TreeEntry{
+				Account:  resolved.Account.Name,
+				ID:       ch.ID,
+				Path:     fullPath,
+				Name:     ch.Name,
+				Depth:    depth,
+				IsFolder: ch.IsFolder(),
+				MimeType: ch.MimeType,
+				Size:     ch.Size,
+			})
+			if ch.IsFolder() && !visited[ch.ID] {
+				visited[ch.ID] = true
+				if err := walk(ch.ID, fullPath, depth+1); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	if err := walk(resolved.File.ID, resolved.Path, 1); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -682,6 +762,171 @@ func (a *App) WorkspacePush(ctx context.Context, dir string, opts workspace.Push
 		return nil, err
 	}
 	return workspace.Push(ctx, ws, acct, a.Store, backend, opts)
+}
+
+// Move moves a remote file or folder into destFolderSpec with an optional rename.
+func (a *App) Move(ctx context.Context, srcSpec, destFolderSpec, rename string) (*ResolvedTarget, error) {
+	src, err := a.ResolveTarget(ctx, srcSpec, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := src.Account.RequireWrite(); err != nil {
+		return nil, err
+	}
+	if src.File.ID == src.Account.RootFolderID {
+		return nil, errors.New("refusing to move account root folder")
+	}
+
+	destTarget, err := config.ParseTarget(destFolderSpec, src.Account.Name)
+	if err != nil {
+		return nil, err
+	}
+	if destTarget.Account != src.Account.Name {
+		return nil, fmt.Errorf("cannot move across accounts (%s -> %s); copy via local pull/upload instead", src.Account.Name, destTarget.Account)
+	}
+	dest, err := a.ResolveTarget(ctx, destTarget.Display(), true)
+	if err != nil {
+		if destTarget.FileID == "" && destTarget.Path != "" {
+			dest, err = a.Mkdir(ctx, src.Account.Name+":/"+destTarget.Path)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			return nil, err
+		}
+	}
+	if !dest.File.IsFolder() {
+		return nil, fmt.Errorf("destination %s is not a folder", destFolderSpec)
+	}
+
+	backend, err := a.backendFor(ctx, src.Account)
+	if err != nil {
+		return nil, err
+	}
+	origParent := ""
+	if len(src.File.Parents) > 0 {
+		origParent = src.File.Parents[0]
+	}
+	updated, err := backend.Move(ctx, src.File.ID, dest.File.ID, origParent, rename)
+	if err != nil {
+		return nil, err
+	}
+	_ = a.Store.UpsertFile(src.Account.Name, updated)
+	newPath, _ := a.Store.BuildPath(src.Account.Name, src.Account.RootFolderID, updated.ID)
+	return &ResolvedTarget{Account: src.Account, File: updated, Path: newPath}, nil
+}
+
+// Audit runs an instant SQLite health & messiness audit on a Drive account or folder subtree.
+func (a *App) Audit(ctx context.Context, targetSpec string, maxItems int, refresh bool) (*organize.AuditReport, error) {
+	t, err := config.ParseTarget(targetSpec, a.Config.DefaultAccount)
+	if err != nil {
+		return nil, err
+	}
+	acct, err := a.Config.ResolveAccount(t.Account)
+	if err != nil {
+		return nil, err
+	}
+	if refresh {
+		if _, err := a.Sync(ctx, acct.Name, false, false); err != nil {
+			return nil, err
+		}
+	}
+	resolved, err := a.ResolveTarget(ctx, targetSpec, true)
+	if err != nil {
+		return nil, err
+	}
+	if !resolved.File.IsFolder() {
+		return nil, fmt.Errorf("audit target %s is a file, not a folder", targetSpec)
+	}
+	return organize.AuditSubtree(a.Store, acct.Name, resolved.File.ID, resolved.Path, maxItems)
+}
+
+// ValidatePlan validates a declarative reorganisation plan against SQLite without touching Drive.
+func (a *App) ValidatePlan(plan *organize.Plan, accountOverride string) (*organize.ValidationReport, error) {
+	acctName := accountOverride
+	if acctName == "" {
+		acctName = plan.Account
+	}
+	acct, err := a.Config.ResolveAccount(acctName)
+	if err != nil {
+		return nil, err
+	}
+	return organize.ValidatePlan(plan, acct, a.Store), nil
+}
+
+// ApplyPlan validates and executes (or dry-runs) a declarative reorganisation plan.
+func (a *App) ApplyPlan(ctx context.Context, plan *organize.Plan, accountOverride string, dryRun bool) (*organize.ApplyResult, error) {
+	acctName := accountOverride
+	if acctName == "" {
+		acctName = plan.Account
+	}
+	acct, err := a.Config.ResolveAccount(acctName)
+	if err != nil {
+		return nil, err
+	}
+	var backend drive.Backend
+	if !dryRun {
+		backend, err = a.backendFor(ctx, acct)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return organize.ApplyPlan(ctx, plan, acct, a.Store, backend, a.Paths.JournalsDir(), dryRun)
+}
+
+// RollbackJournal reverts an applied reorganisation journal in reverse order.
+func (a *App) RollbackJournal(ctx context.Context, journal *organize.Journal, accountOverride string, dryRun bool) (*organize.RollbackResult, error) {
+	acctName := accountOverride
+	if acctName == "" {
+		acctName = journal.Account
+	}
+	acct, err := a.Config.ResolveAccount(acctName)
+	if err != nil {
+		return nil, err
+	}
+	var backend drive.Backend
+	if !dryRun {
+		backend, err = a.backendFor(ctx, acct)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return organize.RollbackJournal(ctx, journal, acct, a.Store, backend, dryRun)
+}
+
+// BuildMountFS creates a WebDAV DriveFS for one account or all accounts.
+func (a *App) BuildMountFS(ctx context.Context, accountName string, allAccounts bool, opts mount.Options) (*mount.DriveFS, []config.Account, error) {
+	var accounts []config.Account
+	if allAccounts {
+		for _, name := range a.Config.SortedAccountNames() {
+			accounts = append(accounts, a.Config.Accounts[name])
+		}
+		if len(accounts) == 0 {
+			return nil, nil, errors.New("no accounts configured; run `agentdrive auth login <name>`")
+		}
+	} else {
+		acct, err := a.Config.ResolveAccount(accountName)
+		if err != nil {
+			return nil, nil, err
+		}
+		accounts = append(accounts, acct)
+	}
+
+	mounts := make([]mount.AccountMount, 0, len(accounts))
+	for _, acct := range accounts {
+		backend, err := a.backendFor(ctx, acct)
+		if err != nil {
+			return nil, nil, fmt.Errorf("connect account %q: %w", acct.Name, err)
+		}
+		if st, _ := a.Store.GetAccountState(acct.Name); st == nil {
+			if _, err := a.Store.SyncAccount(ctx, acct.Name, acct.RootFolderID, acct.RootFolderName, backend, true); err != nil {
+				return nil, nil, fmt.Errorf("initial sync %q: %w", acct.Name, err)
+			}
+		}
+		mounts = append(mounts, mount.AccountMount{Account: acct, Backend: backend})
+	}
+	dfs, err := mount.NewDriveFS(a.Store, mounts, opts)
+	return dfs, accounts, err
 }
 
 func detectUploadMime(localPath string) string {

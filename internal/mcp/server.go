@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/jameszhao/agentdrive/internal/app"
+	"github.com/jameszhao/agentdrive/internal/organize"
 	"github.com/jameszhao/agentdrive/internal/workspace"
 )
 
@@ -209,6 +210,21 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 		res, err := s.app.List(ctx, args.Target, args.Limit, args.Refresh)
 		return encodeToolResult(res, err)
 
+	case "drive_tree":
+		var args struct {
+			Target   string `json:"target"`
+			MaxDepth int    `json:"max_depth"`
+			Limit    int    `json:"limit"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errToolResult(err)
+		}
+		if args.Target == "" {
+			args.Target = "/"
+		}
+		res, err := s.app.Tree(ctx, args.Target, args.MaxDepth, args.Limit)
+		return encodeToolResult(res, err)
+
 	case "drive_stat":
 		var args struct {
 			Target string `json:"target"`
@@ -385,6 +401,68 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 		})
 		return encodeToolResult(res, err)
 
+	case "drive_audit":
+		var args struct {
+			Target   string `json:"target"`
+			MaxItems int    `json:"max_items"`
+			Refresh  bool   `json:"refresh"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errToolResult(err)
+		}
+		if args.Target == "" {
+			args.Target = "/"
+		}
+		res, err := s.app.Audit(ctx, args.Target, args.MaxItems, args.Refresh)
+		return encodeToolResult(res, err)
+
+	case "drive_plan_validate":
+		var args struct {
+			Plan    json.RawMessage `json:"plan"`
+			Account string          `json:"account"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errToolResult(err)
+		}
+		plan, err := organize.ParsePlanBytes(args.Plan)
+		if err != nil {
+			return errToolResult(err)
+		}
+		res, err := s.app.ValidatePlan(plan, args.Account)
+		return encodeToolResult(res, err)
+
+	case "drive_plan_apply":
+		var args struct {
+			Plan    json.RawMessage `json:"plan"`
+			Account string          `json:"account"`
+			DryRun  bool            `json:"dry_run"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errToolResult(err)
+		}
+		plan, err := organize.ParsePlanBytes(args.Plan)
+		if err != nil {
+			return errToolResult(err)
+		}
+		res, err := s.app.ApplyPlan(ctx, plan, args.Account, args.DryRun)
+		return encodeToolResult(res, err)
+
+	case "drive_plan_rollback":
+		var args struct {
+			JournalPath string `json:"journal_path"`
+			Account     string `json:"account"`
+			DryRun      bool   `json:"dry_run"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return errToolResult(err)
+		}
+		j, err := organize.LoadJournal(args.JournalPath)
+		if err != nil {
+			return errToolResult(err)
+		}
+		res, err := s.app.RollbackJournal(ctx, j, args.Account, args.DryRun)
+		return encodeToolResult(res, err)
+
 	default:
 		return errToolResult(fmt.Errorf("unknown tool %q", name))
 	}
@@ -438,6 +516,18 @@ func toolCatalog() []toolDefinition {
 					"target":  map[string]any{"type": "string", "description": "Folder path or ID (e.g. 'personal:/datasets' or '/')"},
 					"limit":   map[string]any{"type": "integer", "description": "Max items to return (default 200)"},
 					"refresh": map[string]any{"type": "boolean", "description": "Refresh incremental index before listing"},
+				},
+			},
+		},
+		{
+			Name:        "drive_tree",
+			Description: "Return a recursive folder tree from the local SQLite index in one call (instant, zero API calls).",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"target":    map[string]any{"type": "string", "description": "Root folder target (default '/')"},
+					"max_depth": map[string]any{"type": "integer", "description": "Maximum depth (0 = unlimited)"},
+					"limit":     map[string]any{"type": "integer", "description": "Maximum items (default 500)"},
 				},
 			},
 		},
@@ -560,6 +650,56 @@ func toolCatalog() []toolDefinition {
 					"dry_run":      map[string]any{"type": "boolean", "description": "Preview planned operations without modifying Drive"},
 					"allow_delete": map[string]any{"type": "boolean", "description": "Move remotely deleted local files to Drive Trash"},
 					"force":        map[string]any{"type": "boolean", "description": "Override remote conflict checks"},
+				},
+			},
+		},
+		{
+			Name:        "drive_audit",
+			Description: "Run an instant SQLite Drive health & messiness audit: exact MD5 duplicates, name collisions, root loose files, clutter patterns, empty folders, and largest files.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"target":    map[string]any{"type": "string", "description": "Account/folder target (default '/')"},
+					"max_items": map[string]any{"type": "integer", "description": "Cap items per section (default 50)"},
+					"refresh":   map[string]any{"type": "boolean", "description": "Refresh remote index before auditing"},
+				},
+			},
+		},
+		{
+			Name:        "drive_plan_validate",
+			Description: "Validate a declarative Drive reorganisation plan (mkdir, move, trash_duplicate, trash_empty_folder) offline against SQLite safety invariants before execution.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"plan"},
+				"properties": map[string]any{
+					"plan":    organize.PlanSchemaJSON(),
+					"account": map[string]any{"type": "string", "description": "Optional account override"},
+				},
+			},
+		},
+		{
+			Name:        "drive_plan_apply",
+			Description: "Apply (or dry-run) a validated Drive reorganisation plan and write an atomic rollback journal.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"plan"},
+				"properties": map[string]any{
+					"plan":    organize.PlanSchemaJSON(),
+					"account": map[string]any{"type": "string", "description": "Optional account override"},
+					"dry_run": map[string]any{"type": "boolean", "description": "Preview planned operations without touching Drive"},
+				},
+			},
+		},
+		{
+			Name:        "drive_plan_rollback",
+			Description: "Undo an applied Drive reorganisation plan cleanly using its saved rollback journal.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []string{"journal_path"},
+				"properties": map[string]any{
+					"journal_path": map[string]any{"type": "string", "description": "Path to saved rollback journal JSON"},
+					"account":      map[string]any{"type": "string", "description": "Optional account override"},
+					"dry_run":      map[string]any{"type": "boolean", "description": "Preview rollback operations without touching Drive"},
 				},
 			},
 		},

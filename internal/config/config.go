@@ -134,6 +134,10 @@ func (p Paths) IndexDB() string {
 	return filepath.Join(p.DataDir, "index.db")
 }
 
+func (p Paths) JournalsDir() string {
+	return filepath.Join(p.DataDir, "journals")
+}
+
 func (p Paths) EnsureDirs() error {
 	dirs := []struct {
 		path string
