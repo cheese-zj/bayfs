@@ -21,10 +21,11 @@ const (
 	// FPRootIdentifier matches NSFileProviderItemIdentifier.rootContainer.rawValue on macOS.
 	FPRootIdentifier = "NSFileProviderRootContainerItemIdentifier"
 
-	fpAPIPrefix       = "/_agentdrive/fp/v1/"
-	fpDefaultPageSize = 500
-	fpMaxPageSize     = 2000
-	fpChangeLogCap    = 512
+	fpAPIPrefix          = "/_agentdrive/fp/v1/"
+	fpDefaultPageSize    = 500
+	fpMaxPageSize        = 2000
+	fpMaxWorkingSetItems = 1000
+	fpChangeLogCap       = 512
 )
 
 // FPItem is the normalised item representation returned to the macOS File Provider extension.
@@ -538,12 +539,14 @@ func (b *fpBridge) getWorkingSetItems(am AccountMount) ([]FPItem, string, error)
 	}
 	b.mu.Unlock()
 
-	// BFS from account root folder so every emitted item is reachable and cycle-free.
+	// BFS from account root folder, bounded by fpMaxWorkingSetItems so large Drives
+	// (hundreds of thousands of items) activate in milliseconds while all deeper folders
+	// remain browsable on-demand via GET /items/{folderID}/children.
 	visitedFolders := map[string]bool{am.Account.RootFolderID: true}
 	queue := []string{am.Account.RootFolderID}
 	var all []FPItem
 
-	for len(queue) > 0 {
+	for len(queue) > 0 && len(all) < fpMaxWorkingSetItems {
 		folderID := queue[0]
 		queue = queue[1:]
 
@@ -553,6 +556,9 @@ func (b *fpBridge) getWorkingSetItems(am AccountMount) ([]FPItem, string, error)
 		}
 		for _, ve := range snap.entries {
 			all = append(all, b.buildFPItem(am, ve, folderID))
+			if len(all) >= fpMaxWorkingSetItems {
+				break
+			}
 			if ve.File.IsFolder() && !visitedFolders[ve.File.ID] {
 				visitedFolders[ve.File.ID] = true
 				queue = append(queue, ve.File.ID)

@@ -251,11 +251,30 @@ func registerNativePlugin(appPath string) error {
 		}
 	}
 	extPath := nativeExtBundlePath(appPath)
-	if out, err := exec.Command("pluginkit", "-a", extPath).CombinedOutput(); err != nil {
-		return fmt.Errorf("pluginkit add %s: %w (%s)", extPath, err, strings.TrimSpace(string(out)))
+	// LaunchServices/pkd indexes newly installed bundles asynchronously; retry briefly
+	// until pluginkit confirms the extension is visible before returning.
+	var lastErr error
+	for attempt := 0; attempt < 15; attempt++ {
+		if attempt > 0 {
+			time.Sleep(200 * time.Millisecond)
+		}
+		if out, err := exec.Command("pluginkit", "-a", extPath).CombinedOutput(); err != nil {
+			lastErr = fmt.Errorf("pluginkit add %s: %w (%s)", extPath, err, strings.TrimSpace(string(out)))
+			continue
+		}
+		checkOut, _ := exec.Command("pluginkit", "-m", "-i", fpExtBundleID).CombinedOutput()
+		if strings.Contains(string(checkOut), fpExtBundleID) {
+			_, _ = exec.Command("pluginkit", "-e", "use", "-i", fpExtBundleID).CombinedOutput()
+			return nil
+		}
+		if _, err := os.Stat(lsRegisterPath); err == nil {
+			_, _ = exec.Command(lsRegisterPath, "-f", appPath).CombinedOutput()
+		}
 	}
-	_, _ = exec.Command("pluginkit", "-e", "use", "-i", fpExtBundleID).CombinedOutput()
-	return nil
+	if lastErr != nil {
+		return lastErr
+	}
+	return fmt.Errorf("pluginkit did not recognise %s after registration", fpExtBundleID)
 }
 
 func runNativeHost(ctx context.Context, appPath string, args ...string) (*nativeHostResult, error) {
