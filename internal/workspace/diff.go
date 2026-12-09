@@ -20,7 +20,7 @@ type FileDiff struct {
 
 // Diff computes unified diffs between the workspace baseline and local files.
 func Diff(ws *Workspace, entries []StatusEntry, filterPaths []string) ([]FileDiff, error) {
-	var out []FileDiff
+	out := []FileDiff{}
 	for _, e := range entries {
 		if len(filterPaths) > 0 && !matchesAnyFilter(e.Path, filterPaths) {
 			continue

@@ -512,6 +512,109 @@ func (a *App) Read(ctx context.Context, targetSpec string, maxBytes int64) (*Rea
 	return res, nil
 }
 
+// DownloadResult describes a completed single-file download or Google Workspace export.
+type DownloadResult struct {
+	Account      string `json:"account"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	LocalPath    string `json:"local_path"`
+	MimeType     string `json:"mime_type"`
+	ExportedFrom string `json:"exported_from,omitempty"`
+	Bytes        int64  `json:"bytes"`
+}
+
+// Download fetches a single remote file (or auto-exports a Google Doc/Sheet/Slides) to localDest.
+// If localDest is empty or an existing directory, the filename is derived from the remote item.
+func (a *App) Download(ctx context.Context, targetSpec, localDest string, maxBytes int64) (*DownloadResult, error) {
+	resolved, err := a.ResolveTarget(ctx, targetSpec, true)
+	if err != nil {
+		return nil, err
+	}
+	f := resolved.File
+	if f.IsFolder() {
+		return nil, errors.New("target is a folder; use `agentdrive workspace bind` + `pull` for directories")
+	}
+	if maxBytes <= 0 {
+		maxBytes = workspace.DefaultMaxPullBytes
+	}
+
+	spec, isExport := f.DefaultExportSpec()
+	if !isExport && f.Size > maxBytes {
+		return nil, fmt.Errorf("file %s (%d bytes) exceeds --max-size (%d bytes)", f.Name, f.Size, maxBytes)
+	}
+
+	defaultName := f.Name
+	if isExport && !strings.HasSuffix(strings.ToLower(defaultName), spec.Extension) {
+		defaultName += spec.Extension
+	}
+
+	dest := strings.TrimSpace(localDest)
+	if dest == "" {
+		dest = defaultName
+	} else if info, statErr := os.Stat(dest); statErr == nil && info.IsDir() {
+		dest = filepath.Join(dest, defaultName)
+	}
+	absDest, err := filepath.Abs(dest)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(absDest), 0o755); err != nil {
+		return nil, fmt.Errorf("create destination directory: %w", err)
+	}
+
+	backend, err := a.backendFor(ctx, resolved.Account)
+	if err != nil {
+		return nil, err
+	}
+
+	tmpPath := absDest + ".agentdrive.tmp"
+	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		n         int64
+		truncated bool
+		dlErr     error
+	)
+	if isExport {
+		n, truncated, dlErr = backend.Export(ctx, f.ID, spec.MimeType, out, maxBytes)
+	} else {
+		n, truncated, dlErr = backend.Download(ctx, f.ID, out, maxBytes)
+	}
+	closeErr := out.Close()
+	if dlErr != nil || closeErr != nil {
+		_ = os.Remove(tmpPath)
+		if dlErr != nil {
+			return nil, dlErr
+		}
+		return nil, closeErr
+	}
+	if truncated {
+		_ = os.Remove(tmpPath)
+		return nil, fmt.Errorf("download of %s exceeded --max-size (%d bytes)", f.Name, maxBytes)
+	}
+	if err := os.Rename(tmpPath, absDest); err != nil {
+		_ = os.Remove(tmpPath)
+		return nil, err
+	}
+
+	res := &DownloadResult{
+		Account:   resolved.Account.Name,
+		ID:        f.ID,
+		Name:      f.Name,
+		LocalPath: absDest,
+		MimeType:  f.MimeType,
+		Bytes:     n,
+	}
+	if isExport {
+		res.ExportedFrom = f.MimeType
+		res.MimeType = spec.MimeType
+	}
+	return res, nil
+}
+
 // Mkdir ensures every segment in targetSpec exists under the account's root folder.
 func (a *App) Mkdir(ctx context.Context, targetSpec string) (*ResolvedTarget, error) {
 	t, err := config.ParseTarget(targetSpec, a.Config.DefaultAccount)

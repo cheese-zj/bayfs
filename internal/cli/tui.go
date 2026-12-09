@@ -12,17 +12,21 @@ import (
 
 func newTuiCmd(st *rootState) *cobra.Command {
 	var (
-		account  string
-		tab      string
-		planPath string
+		account      string
+		tab          string
+		planPath     string
+		workspaceDir string
 	)
 
 	cmd := &cobra.Command{
 		Use:   "tui",
-		Short: "Launch the interactive terminal UI (powered by Vercel Labs tui)",
-		Long: `Launch the interactive terminal dashboard for browsing multiple Google Drive
-accounts, previewing Markdown/Google Docs, auditing duplicates, reviewing AI
-reorganisation plans with 1-click rollback, and searching across accounts.`,
+		Short: "Launch the interactive terminal UI (Explorer, Storage Treemap, 1-Click Dedupe, Mount & Workspace)",
+		Long: `Launch the interactive Vercel Labs terminal UI for Google Drive:
+  1 Explorer      — async previews, mkdir, upload, download, rename, move, trash, open
+  2 Treemap       — DaisyDisk-style visual storage map over instant SQLite metadata
+  3 Dedupe & Plan — select duplicates/empty folders, compile cleanup plans, apply & undo
+  4 Mount & Sync  — start/stop kext-free macOS WebDAV mount + workspace pull/diff/push
+  5 Search        — multi-account instant SQLite + remote full-text search with jump`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			entry, binPath, err := locateTUIEntry()
 			if err != nil {
@@ -42,6 +46,13 @@ reorganisation plans with 1-click rollback, and searching across accounts.`,
 					planPath = absPlan
 				}
 				args = append(args, "--plan", planPath)
+			}
+			if workspaceDir != "" {
+				absWS, err := filepath.Abs(workspaceDir)
+				if err == nil {
+					workspaceDir = absWS
+				}
+				args = append(args, "--workspace", workspaceDir)
 			}
 
 			var c *exec.Cmd
@@ -70,8 +81,9 @@ reorganisation plans with 1-click rollback, and searching across accounts.`,
 	}
 
 	cmd.Flags().StringVar(&account, "account", "", "Initial account to select")
-	cmd.Flags().StringVar(&tab, "tab", "explorer", "Initial tab: explorer, audit, plan, or search")
-	cmd.Flags().StringVar(&planPath, "plan", "", "Optional reorganisation plan JSON to open in the Plan tab")
+	cmd.Flags().StringVar(&tab, "tab", "explorer", "Initial tab: explorer, treemap, dedupe, mount, or search")
+	cmd.Flags().StringVar(&planPath, "plan", "", "Optional reorganisation plan JSON to open in Dedupe & Plan")
+	cmd.Flags().StringVar(&workspaceDir, "workspace", "", "Optional local workspace directory to inspect in Mount & Sync")
 	return cmd
 }
 

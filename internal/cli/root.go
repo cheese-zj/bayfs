@@ -54,6 +54,7 @@ Start here:
 		newStatCmd(st),
 		newSearchCmd(st),
 		newReadCmd(st),
+		newDownloadCmd(st),
 		newMkdirCmd(st),
 		newUploadCmd(st),
 		newMvCmd(st),

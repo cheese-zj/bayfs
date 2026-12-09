@@ -13,10 +13,13 @@ function parseArgs(argv: string[]): InitialTuiOptions {
       i++
     } else if (arg === "--plan" && next) {
       opts.planPath = next
-      opts.tab = opts.tab ?? "plan"
+      opts.tab = opts.tab ?? "dedupe"
+      i++
+    } else if (arg === "--workspace" && next) {
+      opts.workspaceDir = next
       i++
     } else if (arg === "--tab" && next) {
-      if (next === "explorer" || next === "audit" || next === "plan" || next === "search") {
+      if (next === "explorer" || next === "treemap" || next === "dedupe" || next === "mount" || next === "search") {
         opts.tab = next as TabKey
       }
       i++
@@ -27,13 +30,14 @@ function parseArgs(argv: string[]): InitialTuiOptions {
 
 const opts = parseArgs(process.argv.slice(2))
 const client = new AgentDriveClient()
-const { view, keys, theme } = createAgentDriveApp(client, opts)
+const { view, keys, theme, cleanup } = createAgentDriveApp(client, opts)
 
 runApp({
   view,
   keys,
   theme,
   mouse: true,
+  onSignal: () => cleanup(),
   agent: agentServer({
     name: "agentdrive-tui",
     allow: () => true,

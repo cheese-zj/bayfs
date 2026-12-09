@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cheese-zj/agentdrive/internal/workspace"
 	"github.com/spf13/cobra"
 )
 
@@ -275,6 +276,38 @@ func newReadCmd(st *rootState) *cobra.Command {
 		},
 	}
 	cmd.Flags().Int64Var(&maxBytes, "max-bytes", 64*1024, "Maximum bytes to read")
+	return cmd
+}
+
+func newDownloadCmd(st *rootState) *cobra.Command {
+	var maxBytes int64
+	cmd := &cobra.Command{
+		Use:   "download <remote-target> [local-path]",
+		Short: "Download a remote file (or export a Google Doc/Sheet) to a local file or directory",
+		Args:  cobra.RangeArgs(1, 2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a, err := st.openApp()
+			if err != nil {
+				return err
+			}
+			defer a.Close()
+
+			dest := ""
+			if len(args) == 2 {
+				dest = args[1]
+			}
+			res, err := a.Download(runContext(cmd), args[0], dest, maxBytes)
+			if err != nil {
+				return err
+			}
+			if st.jsonOut {
+				return st.printJSON(cmd.OutOrStdout(), res)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Downloaded %s (%s) -> %s\n", res.Name, formatBytes(res.Bytes), res.LocalPath)
+			return nil
+		},
+	}
+	cmd.Flags().Int64Var(&maxBytes, "max-size", workspace.DefaultMaxPullBytes, "Maximum bytes allowed per download")
 	return cmd
 }
 
