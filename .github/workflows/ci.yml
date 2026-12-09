@@ -46,7 +46,7 @@ jobs:
         run: |
           go build -o bin/agentdrive ./cmd/agentdrive
           npm --prefix tui ci
-          npx --yes --package=typescript tsc -p tui/tsconfig.json --noEmit
+          (cd tui && npx tsc --noEmit)
           npm --prefix tui test
 
   test-macos:
@@ -76,5 +76,5 @@ jobs:
       - name: Run TUI checks
         run: |
           npm --prefix tui ci
-          npx --yes --package=typescript tsc -p tui/tsconfig.json --noEmit
+          (cd tui && npx tsc --noEmit)
           npm --prefix tui test
