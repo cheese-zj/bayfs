@@ -21,3 +21,6 @@ client_secret*.json
 # TUI dependencies
 tui/node_modules/
 
+# Mirrored site media (copied from assets/ in GitHub Pages workflow)
+site/assets/
+
