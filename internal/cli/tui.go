@@ -14,19 +14,21 @@ func newTuiCmd(st *rootState) *cobra.Command {
 	var (
 		account      string
 		tab          string
+		setupMode    bool
 		planPath     string
 		workspaceDir string
 	)
 
 	cmd := &cobra.Command{
 		Use:   "tui",
-		Short: "Launch the interactive terminal UI (Explorer, Storage Treemap, 1-Click Dedupe, Mount & Workspace)",
+		Short: "Launch the interactive terminal UI (Setup Wizard, Explorer, Treemap, Dedupe, Mount & Search)",
 		Long: `Launch the interactive Vercel Labs terminal UI for Google Drive:
   1 Explorer      — async previews, mkdir, upload, download, rename, move, trash, open
   2 Treemap       — DaisyDisk-style visual storage map over instant SQLite metadata
   3 Dedupe & Plan — select duplicates/empty folders, compile cleanup plans, apply & undo
-  4 Mount & Sync  — start/stop kext-free macOS WebDAV mount + workspace pull/diff/push
-  5 Search        — multi-account instant SQLite + remote full-text search with jump`,
+  4 Mount & Sync  — start/stop native macOS File Provider or WebDAV mount + workspace diff/push
+  5 Search        — multi-account instant SQLite + remote full-text search with jump
+  6 Setup         — interactive Google Drive OAuth onboarding, live Downloads radar & MCP setup`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			entry, binPath, err := locateTUIEntry()
 			if err != nil {
@@ -36,6 +38,9 @@ func newTuiCmd(st *rootState) *cobra.Command {
 			var args []string
 			if account != "" {
 				args = append(args, "--account", account)
+			}
+			if setupMode {
+				tab = "setup"
 			}
 			if tab != "" {
 				args = append(args, "--tab", tab)
@@ -81,7 +86,8 @@ func newTuiCmd(st *rootState) *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&account, "account", "", "Initial account to select")
-	cmd.Flags().StringVar(&tab, "tab", "explorer", "Initial tab: explorer, treemap, dedupe, mount, or search")
+	cmd.Flags().StringVar(&tab, "tab", "", "Initial tab: explorer, treemap, dedupe, mount, search, or setup")
+	cmd.Flags().BoolVar(&setupMode, "setup", false, "Open directly in the guided Google Drive onboarding studio")
 	cmd.Flags().StringVar(&planPath, "plan", "", "Optional reorganisation plan JSON to open in Dedupe & Plan")
 	cmd.Flags().StringVar(&workspaceDir, "workspace", "", "Optional local workspace directory to inspect in Mount & Sync")
 	return cmd

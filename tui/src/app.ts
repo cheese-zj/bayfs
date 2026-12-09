@@ -3,12 +3,14 @@ import { join } from "node:path"
 import {
   center,
   createMarkdown,
+  createSpring,
   defaultTheme,
   Dialog,
-  drawBox,
   drawHelp,
   drawLines,
-  drawMeter,
+  drawMatches,
+  drawSparkline,
+  findMatch,
   type Frame,
   Input,
   type Key,
@@ -28,6 +30,13 @@ import {
   truncate,
 } from "tui"
 import {
+  drawHairlinePanel,
+  drawShimmerText,
+  drawWhiteProgressBar,
+  PALETTE,
+  whiteSpinner,
+} from "./anim.ts"
+import {
   type AccountSummary,
   type AgentDriveClient,
   type AuditReport,
@@ -40,35 +49,39 @@ import {
   type WorkspaceDiffEntry,
   type WorkspaceStatusResponse,
 } from "./client.ts"
+import { OnboardingStudio } from "./onboarding.ts"
 import { buildSizeTree, drawTreemap, type SizeNode, sortTree, type TreemapTile } from "./treemap.ts"
 
-export type TabKey = "explorer" | "treemap" | "dedupe" | "mount" | "search"
+export type TabKey = "explorer" | "treemap" | "dedupe" | "mount" | "search" | "setup"
 
 export interface InitialTuiOptions {
   account?: string
   tab?: TabKey
   planPath?: string
   workspaceDir?: string
+  scanDir?: string
   onExit?: (code: number) => void
 }
 
 const theme: Theme = {
   ...defaultTheme,
-  primary: { fg: "#52a8ff", bold: true },
-  selected: { bg: "#1f6feb", fg: "#ffffff", bold: true },
-  highlight: { bg: "#1f3a5f", fg: "#ffffff" },
-  heading: { fg: "#ededed", bold: true },
-  muted: { fg: "#8b949e" },
+  primary: { fg: "#ffffff", bold: true },
+  selected: { bg: "#ffffff", fg: "#050505", bold: true },
+  highlight: { bg: "#27272a", fg: "#ffffff", bold: true },
+  heading: { fg: "#ffffff", bold: true },
+  muted: { fg: "#71717a" },
+  match: { fg: "#ffffff", bold: true, underline: true },
 }
 
-const HEADER_BG: StyleInput = { bg: "#161b22", fg: "#f0f6fc", bold: true }
-const FOOTER_BG: StyleInput = { bg: "#161b22", fg: "#8b949e" }
-const ACCENT: StyleInput = { fg: "#52a8ff", bold: true }
+const HEADER_BG: StyleInput = { bg: "#0d0d0d", fg: "#ededed", bold: true }
+const FOOTER_BG: StyleInput = { bg: "#0d0d0d", fg: "#71717a" }
+const ACCENT: StyleInput = { fg: "#ffffff", bold: true }
+const INFO: StyleInput = { fg: "#52a8ff", bold: true }
 const GOOD: StyleInput = { fg: "#3ecf8e", bold: true }
 const WARN: StyleInput = { fg: "#ffb224", bold: true }
 const BAD: StyleInput = { fg: "#ff6166", bold: true }
-const MUTED: StyleInput = { fg: "#8b949e" }
-const MODAL_BG: StyleInput = { bg: "#161b22", fg: "#e6edf3" }
+const MUTED: StyleInput = { fg: "#71717a" }
+const MODAL_BG: StyleInput = { bg: "#0d0d0d", fg: "#ededed" }
 
 const TAB_ITEMS: readonly ListboxItem[] = [
   { value: "explorer", label: "1 Explorer" },
@@ -76,7 +89,20 @@ const TAB_ITEMS: readonly ListboxItem[] = [
   { value: "dedupe", label: "3 Dedupe & Plan" },
   { value: "mount", label: "4 Mount & Sync" },
   { value: "search", label: "5 Search" },
+  { value: "setup", label: "6 Setup" },
 ]
+
+// Exact cell geometry of Tabs.List (each tab has 1-cell padding on each side, separated cleanly).
+const TAB_LAYOUT: readonly { x: number; w: number }[] = (() => {
+  const out: { x: number; w: number }[] = []
+  let cur = 0
+  for (const item of TAB_ITEMS) {
+    const w = item.label.length + 2
+    out.push({ x: cur, w })
+    cur += w
+  }
+  return out
+})()
 
 interface DedupeCandidate {
   key: string
@@ -175,12 +201,74 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
   let lastJournal = ""
 
   // Tab 4: Mount & Workspace state
-  const mountCtrl = new MountController(client.bin, client.env, triggerRedraw)
+  const mountCtrl = new MountController(client.bin, () => client.env, triggerRedraw)
   let workspaceDir = opts.workspaceDir ?? process.cwd()
   let wsStatus: WorkspaceStatusResponse | null = null
   let wsDiffs: WorkspaceDiffEntry[] = []
   let wsHighlight = ""
   let wsLog: string[] = []
+
+  // Spring & live telemetry state (Vercel Labs motion primitives)
+  const quotaSpring = createSpring(0, { stiffness: 180, damping: 24 })
+  const tabXSpring = createSpring(0, { stiffness: 280, damping: 28 })
+  const tabWSpring = createSpring(TAB_LAYOUT[0]!.w, { stiffness: 280, damping: 28 })
+  const activityHistory: number[] = [2, 3, 2, 4, 3, 5, 3, 2, 4, 6, 3, 2]
+  const recordPulse = (weight = 7) => {
+    activityHistory.push(weight)
+    if (activityHistory.length > 24) activityHistory.shift()
+  }
+
+  // Tab 6: Guided In-TUI Google Drive Onboarding Studio
+  const onboarding = new OnboardingStudio(
+    client,
+    {
+      onStatus: (msg, isErr) => setStatus(msg, Boolean(isErr)),
+      onAccountsChanged: () => {
+        loadAccounts()
+        if (activeAccount) {
+          loadDirectory("/")
+          loadAuditAndDedupe()
+          loadTreemap()
+        }
+        loadPlanState()
+        loadWorkspace()
+        syncQuotaTarget()
+        recordPulse(10)
+      },
+      onEnterWorkspace: (target = "explorer") => {
+        switchTab(target)
+      },
+      onRedraw: triggerRedraw,
+      getAccounts: () => accounts,
+    },
+    opts.scanDir,
+  )
+
+  function syncQuotaTarget() {
+    const acct = currentAccountObj()
+    const ratio = acct && acct.quota_limit > 0 ? Math.min(1, Math.max(0, acct.quota_usage / acct.quota_limit)) : 0
+    quotaSpring.to(ratio)
+  }
+
+  function switchTab(next: TabKey) {
+    activeTab = next
+    const idx = TAB_ITEMS.findIndex((t) => t.value === next)
+    const geo = TAB_LAYOUT[idx]
+    if (geo) {
+      tabXSpring.to(geo.x)
+      tabWSpring.to(geo.w)
+    }
+    onboarding.setActive(next === "setup")
+    recordPulse(5)
+    if (next === "treemap") loadTreemap(treemapScope?.path)
+    if (next === "dedupe") {
+      loadAuditAndDedupe()
+      loadPlanState()
+    }
+    if (next === "mount") loadWorkspace()
+    if (next === "setup") onboarding.refreshScanSync()
+    triggerRedraw()
+  }
 
   // Tab 5: Search state
   let searchQuery = ""
@@ -720,7 +808,40 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
         label: "Search across all Google accounts",
         hint: "5",
         run: () => {
-          activeTab = "search"
+          switchTab("search")
+        },
+      },
+      {
+        id: "tab-setup",
+        label: "Connect Google Drive / Onboarding Wizard",
+        hint: "6",
+        run: () => {
+          onboarding.setStage("welcome")
+          switchTab("setup")
+        },
+      },
+      {
+        id: "toggle-native-fp",
+        label: mountCtrl.config.native ? "Switch mount backend to WebDAV" : "Switch mount backend to Native macOS File Provider (--native)",
+        hint: "N",
+        run: () => {
+          switchTab("mount")
+          if (!mountCtrl.isRunning()) {
+            mountCtrl.config.native = !mountCtrl.config.native
+            setStatus(mountCtrl.config.native ? "Mount backend: Native macOS File Provider (--native)" : "Mount backend: Kext-free WebDAV")
+          } else {
+            setStatus("Stop active mount before switching backend", true)
+          }
+        },
+      },
+      {
+        id: "copy-mcp-claude",
+        label: "Copy Claude Code MCP command to clipboard",
+        hint: "mcp",
+        run: () => {
+          onboarding.setStage("ready")
+          switchTab("setup")
+          setStatus("Open Setup -> Wire MCP (press [c] to copy Claude Code / Cursor / Codex snippet)")
         },
       },
     ]
@@ -832,52 +953,94 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
   }
 
   function filterPalette(actions: PaletteAction[], q: string): PaletteAction[] {
-    const needle = q.trim().toLowerCase()
+    const needle = q.trim()
     if (!needle) return actions
-    return actions.filter((a) => a.label.toLowerCase().includes(needle) || a.id.includes(needle))
+    return actions.filter((a) => findMatch(a.label, needle) >= 0 || findMatch(a.id, needle) >= 0)
   }
 
   // Initial state load (pure local SQLite — instant!).
   loadAccounts()
+  if (!opts.tab && accounts.length === 0) {
+    activeTab = "setup"
+  }
+  const initTabIdx = Math.max(0, TAB_ITEMS.findIndex((t) => t.value === activeTab))
+  const initGeo = TAB_LAYOUT[initTabIdx] ?? TAB_LAYOUT[0]!
+  tabXSpring.set(initGeo.x)
+  tabWSpring.set(initGeo.w)
   if (activeAccount) {
     loadDirectory("/")
     loadAuditAndDedupe()
     loadTreemap()
   }
+  syncQuotaTarget()
+  const initAcct = currentAccountObj()
+  if (initAcct && initAcct.quota_limit > 0) {
+    quotaSpring.set(Math.min(1, Math.max(0, initAcct.quota_usage / initAcct.quota_limit)))
+  }
   loadPlanState()
   loadWorkspace()
+  onboarding.setActive(activeTab === "setup")
 
   let mdCache: ReturnType<typeof createMarkdown> | null = null
 
   // --- Draw routines ---
   function drawHeader(frame: Frame, rect: Rect) {
-    const [topRow, tabRow] = split(rect, "rows", [1, 1])
+    const [topRow, tabRow, railRow] = split(rect, "rows", [1, 1, 1])
     paint(frame, topRow, HEADER_BG)
+    paint(frame, tabRow, { bg: PALETTE.surface, fg: PALETTE.ink })
+    paint(frame, railRow, { bg: PALETTE.ground, fg: PALETTE.faint })
 
+    const timeSec = frame.time / 1000
     const acct = currentAccountObj()
-    let x = text(frame, topRow.x + 1, topRow.y, "◆ agentdrive", { ...HEADER_BG, fg: "#52a8ff" })
+    let x = text(frame, topRow.x + 1, topRow.y, "◆ agentdrive", { ...HEADER_BG, fg: PALETTE.white, bold: true })
     if (acct) {
       const badge = `  ${acct.name} (${acct.mode} · ${acct.access})`
-      x = text(frame, x, topRow.y, badge, { ...HEADER_BG, fg: acct.access === "rw" ? "#3ecf8e" : "#ffb224" })
+      x = text(frame, x, topRow.y, badge, { ...HEADER_BG, fg: acct.access === "rw" ? PALETTE.good : PALETTE.warn })
+    } else {
+      x = text(frame, x, topRow.y, "  setup required", { ...HEADER_BG, fg: PALETTE.secondary })
     }
     if (mountCtrl.isRunning()) {
-      x = text(frame, x + 2, topRow.y, "● MOUNTED", { ...HEADER_BG, fg: "#3ecf8e" })
+      frame.animate()
+      x = drawShimmerText(
+        frame,
+        x + 2,
+        topRow.y,
+        mountCtrl.config.native ? "● NATIVE FILE PROVIDER" : "● WEBDAV MOUNTED",
+        timeSec,
+        { bg: PALETTE.surface, bold: true },
+      )
     }
     if (busy) {
-      x = text(frame, x + 2, topRow.y, "◌ WORKING", { ...HEADER_BG, fg: "#ffb224" })
+      frame.animate()
+      x = drawShimmerText(frame, x + 2, topRow.y, `${whiteSpinner(timeSec)} WORKING`, timeSec, {
+        bg: PALETTE.surface,
+        bold: true,
+      })
     }
 
-    if (acct && acct.quota_limit > 0 && topRow.columns - x > 34) {
-      const usedRatio = Math.min(1, Math.max(0, acct.quota_usage / acct.quota_limit))
+    const animQuota = quotaSpring.update(frame)
+    if (acct && acct.quota_limit > 0 && topRow.columns - x > 38) {
       const label = ` ${formatBytes(acct.quota_free)} free / ${formatBytes(acct.quota_limit)} `
-      const meterW = Math.min(14, Math.max(8, topRow.columns - x - label.length - 4))
-      const startX = topRow.x + topRow.columns - meterW - label.length - 1
+      const sparkW = 10
+      const meterW = Math.min(14, Math.max(8, topRow.columns - x - label.length - sparkW - 6))
+      const startX = topRow.x + topRow.columns - meterW - label.length - sparkW - 3
       if (startX > x + 2) {
-        drawMeter(frame, { x: startX, y: topRow.y, columns: meterW, rows: 1 }, usedRatio, {
-          style: usedRatio > 0.85 ? WARN : ACCENT,
-          track: { bg: "#161b22", fg: "#30363d" },
+        drawSparkline(frame, { x: startX, y: topRow.y, columns: sparkW, rows: 1 }, activityHistory, {
+          min: 0,
+          max: 12,
+          style: { bg: PALETTE.surface, fg: PALETTE.secondary },
         })
-        text(frame, startX + meterW, topRow.y, label, { bg: "#161b22", fg: "#8b949e" })
+        drawWhiteProgressBar(
+          frame,
+          { x: startX + sparkW + 2, y: topRow.y, columns: meterW, rows: 1 },
+          animQuota,
+          {
+            bg: PALETTE.surface,
+            fillFg: animQuota > 0.85 ? PALETTE.warn : PALETTE.white,
+            trackFg: "#27272a",
+          },
+        )
+        text(frame, startX + sparkW + 2 + meterW, topRow.y, label, { bg: PALETTE.surface, fg: PALETTE.secondary })
       }
     }
 
@@ -889,27 +1052,33 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
         items: TAB_ITEMS,
         value: activeTab,
         onValueChange: (val) => {
-          activeTab = val as TabKey
-          if (activeTab === "treemap") loadTreemap(treemapScope?.path)
-          if (activeTab === "dedupe") {
-            loadAuditAndDedupe()
-            loadPlanState()
-          }
-          if (activeTab === "mount") loadWorkspace()
+          switchTab(val as TabKey)
         },
       },
       (root) => Tabs.List(root, tabRow),
     )
+
+    // Spring-gliding stark white indicator bar aligned exactly beneath the active tab.
+    const railX = Math.round(tabXSpring.update(frame))
+    const railW = Math.max(4, Math.round(tabWSpring.update(frame)))
+    text(frame, railRow.x, railRow.y, "─".repeat(railRow.columns), { bg: PALETTE.ground, fg: "#1f1f23" }, railRow)
+    text(
+      frame,
+      Math.min(railRow.x + Math.max(0, railRow.columns - railW), railRow.x + railX),
+      railRow.y,
+      "━".repeat(Math.min(railW, railRow.columns)),
+      { bg: PALETTE.ground, fg: PALETTE.white, bold: true },
+      railRow,
+    )
   }
 
   function drawExplorer(frame: Frame, rect: Rect) {
-    const [leftCol, midCol, rightCol] = split(rect, "columns", [21, -1, -1])
+    const [leftCol, midCol, rightCol] = split(rect, "columns", [22, -1, -1])
 
-    const acctInner = drawBox(frame.cells, leftCol, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
+    const acctInner = drawHairlinePanel(frame, leftCol, {
       title: "Accounts",
-      titleStyle: frame.styles.style(ACCENT),
+      badge: `${accounts.length}`,
+      focused: isFocused(frame, "accounts"),
     })
     const acctItems: ListboxItem[] = accounts.map((a) => ({
       value: a.name,
@@ -929,17 +1098,18 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
             loadDirectory("/")
             loadAuditAndDedupe()
             loadTreemap()
+            syncQuotaTarget()
+            recordPulse(8)
           }
         },
       },
       (root) => Listbox.Content(root, acctInner),
     )
 
-    const filesInner = drawBox(frame.cells, midCol, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
-      title: `${activeAccount}:${currentPath}`,
-      titleStyle: frame.styles.style(theme.heading),
+    const filesInner = drawHairlinePanel(frame, midCol, {
+      title: `${activeAccount || "(none)"}:${currentPath}`,
+      badge: `${entries.length} items`,
+      focused: isFocused(frame, "files"),
     })
     const rows: TableRow[] = entries.map((e) => ({
       value: e.id,
@@ -973,6 +1143,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
           if (!found) return
           if (found.is_folder) {
             loadDirectory(found.path)
+            recordPulse(6)
           } else {
             schedulePreview(found, true)
           }
@@ -981,11 +1152,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       (root) => Table.Content(root, filesInner),
     )
 
-    const prevInner = drawBox(frame.cells, rightCol, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
-      title: truncate(previewTitle, Math.max(10, rightCol.columns - 4)),
-      titleStyle: frame.styles.style(theme.heading),
+    const prevInner = drawHairlinePanel(frame, rightCol, {
+      title: truncate(previewTitle, Math.max(10, rightCol.columns - 6)),
+      focused: isFocused(frame, "preview"),
     })
     if (!mdCache) mdCache = createMarkdown(frame.styles, theme)
     const mdLines = mdCache.lines(previewMarkdown, Math.max(10, prevInner.columns - 2))
@@ -1007,16 +1176,15 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
 
   function drawTreemapTab(frame: Frame, rect: Rect) {
     if (!treemapScope) {
-      text(frame, rect.x + 2, rect.y + 1, "No indexed files for treemap.", MUTED)
+      text(frame, rect.x + 2, rect.y + 1, "No indexed files for treemap. Press [6] to connect a Drive or launch the offline demo.", MUTED)
       return
     }
     const [leftPane, rightPane] = split(rect, "columns", [Math.min(46, Math.floor(rect.columns * 0.4)), -1])
 
-    const listInner = drawBox(frame.cells, leftPane, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
-      title: `${activeAccount}:${treemapScope.path} (${treemapSortBySize ? "by size" : "by name"})`,
-      titleStyle: frame.styles.style(ACCENT),
+    const listInner = drawHairlinePanel(frame, leftPane, {
+      title: `${activeAccount}:${treemapScope.path}`,
+      badge: treemapSortBySize ? "by size" : "by name",
+      focused: isFocused(frame, "treemap-list"),
     })
     const rows: TableRow[] = treemapScope.children.map((n) => {
       const pct = treemapScope && treemapScope.size > 0 ? `${Math.round((n.size / treemapScope.size) * 100)}%` : "0%"
@@ -1052,11 +1220,8 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       (root) => Table.Content(root, listInner),
     )
 
-    const mapInner = drawBox(frame.cells, rightPane, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
+    const mapInner = drawHairlinePanel(frame, rightPane, {
       title: `Storage Treemap · ${formatBytes(treemapScope.size)} across ${treemapScope.files} file(s)`,
-      titleStyle: frame.styles.style(theme.heading),
     })
     const [subHeader, mapArea] = split(mapInner, "rows", [1, -1])
     const res = drawTreemap(frame, mapArea, treemapScope, treemapHighlightID, duplicateIDSet)
@@ -1079,11 +1244,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
     const [leftPane, rightPane] = split(body, "columns", [-1, -1])
 
     const s = auditReport?.summary
-    const kpiInner = drawBox(frame.cells, topStrip, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
-      title: `Drive Audit & 1-Click Dedupe — ${activeAccount}:/`,
-      titleStyle: frame.styles.style(ACCENT),
+    const kpiInner = drawHairlinePanel(frame, topStrip, {
+      title: `Drive Audit & 1-Click Dedupe — ${activeAccount || "(none)"}:/`,
+      badge: s ? `${s.duplicate_group_count} dup groups` : undefined,
     })
     if (s) {
       const selectedCount = dedupeCandidates.filter((c) => c.selected).length
@@ -1100,16 +1263,15 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
         kpiInner.x + 1,
         kpiInner.y + 1,
         `Collisions: ${s.name_collision_count}   Root Loose: ${s.root_loose_file_count}   Selected for cleanup: ${selectedCount} (${formatBytes(selectedBytes)}) — press [g] to compile plan`,
-        ACCENT,
+        INFO,
       )
     }
 
     // Left: Interactive Dedupe & Empty-Folder Selector.
-    const candInner = drawBox(frame.cells, leftPane, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
+    const candInner = drawHairlinePanel(frame, leftPane, {
       title: "Cleanup Candidates (Space toggle · A all · g compile plan)",
-      titleStyle: frame.styles.style(WARN),
+      titleColor: WARN.fg,
+      focused: isFocused(frame, "dedupe-list"),
     })
     const candRows: TableRow[] = dedupeCandidates.map((c) => ({
       value: c.key,
@@ -1145,11 +1307,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
 
     // Right: Plan Review, Execution & 1-Click Rollback.
     const [planTop, logBottom] = split(rightPane, "rows", [-2, -1])
-    const planInner = drawBox(frame.cells, planTop, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
+    const planInner = drawHairlinePanel(frame, planTop, {
       title: `Plan Review ([d] dry-run · [e] apply · [u] rollback)`,
-      titleStyle: frame.styles.style(theme.heading),
+      focused: isFocused(frame, "plan-ops"),
     })
     const [pBanner, pTableRect] = split(planInner, "rows", [2, -1])
     if (!planDoc || !planValidation) {
@@ -1190,11 +1350,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       (root) => Table.Content(root, pTableRect),
     )
 
-    const logInner = drawBox(frame.cells, logBottom, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
+    const logInner = drawHairlinePanel(frame, logBottom, {
       title: `Execution & Rollback Journals (${journals.length})`,
-      titleStyle: frame.styles.style(MUTED),
+      titleColor: PALETTE.secondary,
     })
     const logLines = planLog.length > 0 ? planLog : journals.map((j) => `journal: ${j}`)
     ScrollArea.Root(
@@ -1212,44 +1370,59 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
   function drawMountWorkspaceTab(frame: Frame, rect: Rect) {
     const [leftPane, rightPane] = split(rect, "columns", [-1, -1])
 
-    // Left: Live macOS WebDAV Mount Controller
-    const mountInner = drawBox(frame.cells, leftPane, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
-      title: "macOS Kext-Free WebDAV Mount Controller",
-      titleStyle: frame.styles.style(ACCENT),
-    })
-    const [mHeader, mLogs] = split(mountInner, "rows", [6, -1])
+    // Left: Live macOS Native File Provider + Kext-Free WebDAV Mount Controller
     const running = mountCtrl.isRunning()
-    text(
-      frame,
-      mHeader.x + 1,
-      mHeader.y,
-      running ? "Status: ● RUNNING" : "Status: ○ STOPPED",
-      running ? GOOD : MUTED,
-    )
+    const mountInner = drawHairlinePanel(frame, leftPane, {
+      title: mountCtrl.config.native ? "macOS Native File Provider (--native)" : "macOS Kext-Free WebDAV Mount",
+      badge: running ? "LIVE" : "STOPPED",
+      focused: isFocused(frame, "mount-log"),
+    })
+    const [mHeader, mLogs] = split(mountInner, "rows", [7, -1])
+    if (running) {
+      drawShimmerText(frame, mHeader.x + 1, mHeader.y, "Status: ● RUNNING", frame.time / 1000, {
+        bg: PALETTE.surface,
+        bold: true,
+      })
+    } else {
+      text(frame, mHeader.x + 1, mHeader.y, "Status: ○ STOPPED", MUTED)
+    }
     text(
       frame,
       mHeader.x + 1,
       mHeader.y + 1,
-      `Scope:  ${mountCtrl.config.all ? "All accounts (--all)" : mountCtrl.config.account || activeAccount}   Mode: ${mountCtrl.config.readWrite ? "READ-WRITE" : "READ-ONLY (safe)"}`,
-      mountCtrl.config.readWrite ? WARN : theme.heading,
+      `Backend: ${mountCtrl.config.native ? "Native File Provider (Finder Locations)" : "Loopback WebDAV (zero kext)"}`,
+      ACCENT,
     )
-    text(frame, mHeader.x + 1, mHeader.y + 2, `URL:    http://${mountCtrl.config.addr}`, MUTED)
-    text(frame, mHeader.x + 1, mHeader.y + 3, `Mount:  ${mountCtrl.config.mountPoint}`, MUTED)
     text(
       frame,
       mHeader.x + 1,
-      mHeader.y + 4,
-      "[s] Start/Stop  [w] Toggle RO/RW  [M] All/Single  [f] Open in Finder",
-      ACCENT,
+      mHeader.y + 2,
+      `Scope:   ${mountCtrl.config.all ? "All accounts (--all)" : mountCtrl.config.account || activeAccount}   Mode: ${mountCtrl.config.readWrite ? "READ-WRITE" : "READ-ONLY (safe)"}`,
+      mountCtrl.config.readWrite ? WARN : theme.heading,
+    )
+    text(
+      frame,
+      mHeader.x + 1,
+      mHeader.y + 3,
+      truncate(
+        mountCtrl.config.native
+          ? `Target:  ~/Library/CloudStorage (bridge http://127.0.0.1:8789)`
+          : `Mount:   ${mountCtrl.config.mountPoint} (${mountCtrl.config.addr})`,
+        Math.max(12, mHeader.columns - 2),
+      ),
+      MUTED,
+    )
+    text(
+      frame,
+      mHeader.x + 1,
+      mHeader.y + 5,
+      truncate("[s] Start/Stop  [N] Native/WebDAV  [w] RO/RW  [M] Scope  [f] Finder", Math.max(12, mHeader.columns - 2)),
+      INFO,
     )
 
-    const logBox = drawBox(frame.cells, mLogs, {
-      border: "single",
-      style: frame.styles.style(MUTED),
+    const logBox = drawHairlinePanel(frame, mLogs, {
       title: "Live Mount & Storm-Guard Log",
-      titleStyle: frame.styles.style(MUTED),
+      titleColor: PALETTE.secondary,
     })
     const mLines = mountCtrl.lines()
     ScrollArea.Root(
@@ -1257,18 +1430,16 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       {
         id: "mount-log",
         label: "Mount Log",
-        lines: mLines.length > 0 ? mLines : ["Press [s] to start local WebDAV mount (zero kernel extensions)."],
+        lines: mLines.length > 0 ? mLines : ["Press [s] to start mount ([N] switches between Native File Provider and WebDAV)."],
         stickToEnd: true,
       },
       (root) => ScrollArea.Viewport(root, logBox),
     )
 
     // Right: Git-like Workspace Control Center
-    const wsInner = drawBox(frame.cells, rightPane, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
+    const wsInner = drawHairlinePanel(frame, rightPane, {
       title: "Git-Like Local Workspace (bind · pull · diff · push)",
-      titleStyle: frame.styles.style(theme.heading),
+      focused: isFocused(frame, "ws-status") || isFocused(frame, "ws-diff"),
     })
     if (!wsStatus) {
       text(frame, wsInner.x + 1, wsInner.y + 1, `Directory not bound: ${workspaceDir}`, MUTED)
@@ -1284,7 +1455,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       truncate(`${wsStatus.workspace_root} -> ${wsStatus.account}:${wsStatus.remote_path}`, wsTop.columns - 2),
       GOOD,
     )
-    text(frame, wsTop.x + 1, wsTop.y + 1, "[p] Pull   [d] Push Dry-Run   [P] Push   [b] Rebind", ACCENT)
+    text(frame, wsTop.x + 1, wsTop.y + 1, "[p] Pull   [d] Push Dry-Run   [P] Push   [b] Rebind", INFO)
 
     const wsRows: TableRow[] = wsStatus.entries.map((e) => ({
       value: e.path,
@@ -1308,11 +1479,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       (root) => Table.Content(root, wsListRect),
     )
 
-    const diffBox = drawBox(frame.cells, wsDiffRect, {
-      border: "single",
-      style: frame.styles.style(MUTED),
+    const diffBox = drawHairlinePanel(frame, wsDiffRect, {
       title: wsHighlight && wsHighlight !== "__clean__" ? `Diff: ${wsHighlight}` : "Diff / Workspace Log",
-      titleStyle: frame.styles.style(MUTED),
+      titleColor: PALETTE.secondary,
     })
     const activeDiff = wsDiffs.find((d) => d.path === wsHighlight)
     const diffLines = activeDiff
@@ -1333,11 +1502,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
 
   function drawSearchTab(frame: Frame, rect: Rect) {
     const [bar, resultsRect] = split(rect, "rows", [3, -1])
-    const barInner = drawBox(frame.cells, bar, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
+    const barInner = drawHairlinePanel(frame, bar, {
       title: `Multi-Account Search [${searchRemote ? (searchBusy ? "REMOTE · SEARCHING..." : "REMOTE FULL-TEXT") : "LOCAL SQLITE · INSTANT"}] (ctrl+t toggle)`,
-      titleStyle: frame.styles.style(ACCENT),
+      focused: isFocused(frame, "search-input"),
     })
     Input.Root(
       frame,
@@ -1355,11 +1522,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       (root) => Input.Field(root, barInner),
     )
 
-    const resInner = drawBox(frame.cells, resultsRect, {
-      border: "rounded",
-      style: frame.styles.style(MUTED),
+    const resInner = drawHairlinePanel(frame, resultsRect, {
       title: `Results (${searchHits.length}) — press Enter to jump to Explorer`,
-      titleStyle: frame.styles.style(theme.heading),
+      focused: isFocused(frame, "search-results"),
     })
     const rows: TableRow[] = searchHits.map((h) => ({
       value: `${h.account}:${h.id}`,
@@ -1480,7 +1645,42 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
                   submitModal(m)
                 },
               },
-              (lr) => Listbox.Content(lr, listRect),
+              (lr) =>
+                Listbox.Content(lr, listRect, (content) => {
+                  const activeVal = content.api.current()
+                  const maxRows = Math.min(filtered.length, listRect.rows)
+                  for (let i = 0; i < maxRows; i++) {
+                    const act = filtered[i]!
+                    const rowY = listRect.y + i
+                    const isSel = act.id === activeVal
+                    const rowBg = isSel ? PALETTE.white : PALETTE.surface
+                    const rowFg = isSel ? "#050505" : PALETTE.ink
+                    paint(frame, { x: listRect.x, y: rowY, columns: listRect.columns, rows: 1 }, { bg: rowBg, fg: rowFg })
+                    const lead = isSel ? "▸ " : "  "
+                    const xStart = text(frame, listRect.x + 1, rowY, lead, { bg: rowBg, fg: rowFg, bold: isSel }, listRect)
+                    const maxLbl = Math.max(8, listRect.columns - (act.hint ? act.hint.length + 6 : 4))
+                    const lbl = truncate(act.label, maxLbl)
+                    if (m.query.trim()) {
+                      drawMatches(
+                        frame,
+                        xStart,
+                        rowY,
+                        lbl,
+                        m.query.trim(),
+                        { bg: rowBg, fg: rowFg, bold: isSel },
+                        listRect,
+                        { bg: rowBg, fg: isSel ? "#000000" : PALETTE.white, bold: true, underline: true },
+                      )
+                    } else {
+                      text(frame, xStart, rowY, lbl, { bg: rowBg, fg: rowFg, bold: isSel }, listRect)
+                    }
+                    if (act.hint) {
+                      const hText = `[${act.hint}]`
+                      const hx = listRect.x + listRect.columns - hText.length - 1
+                      text(frame, hx, rowY, hText, { bg: rowBg, fg: isSel ? "#3f3f46" : PALETTE.muted }, listRect)
+                    }
+                  }
+                }),
             )
             return
           }
@@ -1541,7 +1741,8 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
         { action: "", keys: ["u"], description: "undo" },
       ],
       mount: [
-        { action: "", keys: ["s"], description: "start/stop mount" },
+        { action: "", keys: ["s"], description: "start/stop" },
+        { action: "", keys: ["N"], description: "native/webdav" },
         { action: "", keys: ["f"], description: "finder" },
         { action: "", keys: ["b"], description: "bind ws" },
         { action: "", keys: ["p/d/P"], description: "pull/dry/push" },
@@ -1549,8 +1750,16 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       search: [
         { action: "", keys: ["ctrl+t"], description: "local/remote" },
         { action: "", keys: ["enter"], description: "jump to explorer" },
-        { action: "", keys: ["1-5"], description: "tabs" },
+        { action: "", keys: ["1-6"], description: "tabs" },
         { action: "", keys: ["ctrl+q"], description: "quit" },
+      ],
+      setup: [
+        { action: "", keys: ["↑↓"], description: "select" },
+        { action: "", keys: ["enter"], description: "continue" },
+        { action: "", keys: ["o/r/p"], description: "open/scan/path" },
+        { action: "", keys: ["c"], description: "copy mcp" },
+        { action: "", keys: ["d"], description: "offline demo" },
+        { action: "", keys: ["esc"], description: "back" },
       ],
     }
 
@@ -1568,8 +1777,8 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
 
   function view(frame: Frame) {
     redrawHook = () => frame.redraw()
-    paint(frame, frame.rect, { bg: "#0a0a0a", fg: "#ededed" })
-    const [header, body, footer] = split(frame.rect, "rows", [2, -1, 1])
+    paint(frame, frame.rect, { bg: PALETTE.ground, fg: PALETTE.ink })
+    const [header, body, footer] = split(frame.rect, "rows", [3, -1, 1])
     drawHeader(frame, header)
     switch (activeTab) {
       case "explorer":
@@ -1587,6 +1796,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       case "search":
         drawSearchTab(frame, body)
         break
+      case "setup":
+        onboarding.draw(frame, body)
+        break
     }
     drawFooter(frame, footer)
     drawModalOverlay(frame)
@@ -1596,6 +1808,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
     if (key.ctrl && key.name === "char" && key.text === "q") {
       if (!quitting) {
         quitting = true
+        onboarding.dispose()
         void mountCtrl.stop().finally(() => opts.onExit?.(0))
       }
       return true
@@ -1606,6 +1819,14 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       return true
     }
     if (modal) return false
+
+    if (activeTab === "setup") {
+      if (onboarding.handleKey(key, frame)) return true
+      // Do not hijack digits while typing in onboarding text inputs.
+      if (isFocused(frame, "onboarding-client-path") || isFocused(frame, "onboarding-account-alias")) {
+        return false
+      }
+    }
 
     if (key.ctrl && key.name === "char" && key.text === "r") {
       if (activeAccount) {
@@ -1646,30 +1867,30 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       return false
     }
 
-    // Global 1-5 tab hotkeys.
+    // Global 1-6 tab hotkeys.
     if (key.name === "char" && key.alone) {
       if (key.text === "1") {
-        activeTab = "explorer"
+        switchTab("explorer")
         return true
       }
       if (key.text === "2") {
-        activeTab = "treemap"
-        loadTreemap(treemapScope?.path)
+        switchTab("treemap")
         return true
       }
       if (key.text === "3") {
-        activeTab = "dedupe"
-        loadAuditAndDedupe()
-        loadPlanState()
+        switchTab("dedupe")
         return true
       }
       if (key.text === "4") {
-        activeTab = "mount"
-        loadWorkspace()
+        switchTab("mount")
         return true
       }
       if (key.text === "5") {
-        activeTab = "search"
+        switchTab("search")
+        return true
+      }
+      if (key.text === "6") {
+        switchTab("setup")
         return true
       }
 
@@ -1770,8 +1991,21 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
             void mountCtrl.stop().then(() => setStatus("Mount stopped cleanly"))
           } else {
             mountCtrl.start()
-            setStatus(`Started mount on http://${mountCtrl.config.addr}`)
+            setStatus(
+              mountCtrl.config.native
+                ? "Started Native macOS File Provider (--native)"
+                : `Started WebDAV mount on http://${mountCtrl.config.addr}`,
+            )
           }
+          return true
+        }
+        if (key.text === "N" && !mountCtrl.isRunning()) {
+          mountCtrl.config.native = !mountCtrl.config.native
+          setStatus(
+            mountCtrl.config.native
+              ? "Mount backend: Native macOS File Provider (--native)"
+              : "Mount backend: Kext-free WebDAV",
+          )
           return true
         }
         if (key.text === "w" && !mountCtrl.isRunning()) {
@@ -1840,6 +2074,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
     view,
     keys,
     theme,
-    cleanup: () => mountCtrl.stop(),
+    cleanup: async () => {
+      onboarding.dispose()
+      await mountCtrl.stop()
+    },
   }
 }

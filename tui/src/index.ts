@@ -18,8 +18,17 @@ function parseArgs(argv: string[]): InitialTuiOptions {
     } else if (arg === "--workspace" && next) {
       opts.workspaceDir = next
       i++
+    } else if (arg === "--setup") {
+      opts.tab = "setup"
     } else if (arg === "--tab" && next) {
-      if (next === "explorer" || next === "treemap" || next === "dedupe" || next === "mount" || next === "search") {
+      if (
+        next === "explorer" ||
+        next === "treemap" ||
+        next === "dedupe" ||
+        next === "mount" ||
+        next === "search" ||
+        next === "setup"
+      ) {
         opts.tab = next as TabKey
       }
       i++

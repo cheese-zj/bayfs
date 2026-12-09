@@ -23,11 +23,11 @@ export interface TreemapTile {
   open: boolean
 }
 
-const GROUND = "#0a0a0a"
-const FOLDER_TONES: readonly Color[] = ["#1f354d", "#26405c", "#1b2e44", "#2c4969"]
-const FILE_TONES: readonly Color[] = ["#252c35", "#2d3540", "#1f252d", "#333d4a"]
-const DUP_TONE: Color = "#5c3b14"
-const CHOSEN_TONE: Color = "#1f6feb"
+const GROUND = "#050505"
+const FOLDER_TONES: readonly Color[] = ["#151b24", "#1b232e", "#12171f", "#202a38"]
+const FILE_TONES: readonly Color[] = ["#17171a", "#1f1f24", "#131316", "#26262c"]
+const DUP_TONE: Color = "#422a08"
+const CHOSEN_TONE: Color = "#ffffff"
 
 /** Builds an aggregated recursive size tree from flat `agentdrive tree --json` entries. */
 export function buildSizeTree(account: string, flat: readonly TreeEntry[]): {
@@ -265,7 +265,7 @@ export function drawTreemap(
     const room = t.columns - 2
     if (room >= 3) {
       const y = t.y + (lined ? 1 : 0)
-      const fg: Color = isPicked ? "#ffffff" : isDup ? "#ffd591" : t.depth > 0 ? "#9aa5b1" : "#e6edf3"
+      const fg: Color = isPicked ? "#050505" : isDup ? "#ffb224" : t.depth > 0 ? "#a1a1aa" : "#ededed"
       const prefix = t.node.isFolder ? "▸ " : isDup ? "◆ " : ""
       const label = truncate(prefix + t.node.name, room)
       text(frame, t.x + 1, y, label, { bg, fg, bold: isPicked || t === hovered }, rect)
@@ -274,11 +274,11 @@ export function drawTreemap(
         const pct = scope.size > 0 ? ` (${Math.round((t.node.size / scope.size) * 100)}%)` : ""
         const sizeLabel = formatBytes(t.node.size) + pct
         if (!t.open && t.y + t.rows - y >= 2) {
-          text(frame, t.x + 1, y + 1, truncate(sizeLabel, room), { bg, fg, dim: !isPicked }, rect)
+          text(frame, t.x + 1, y + 1, truncate(sizeLabel, room), { bg, fg: isPicked ? "#27272a" : fg, dim: !isPicked }, rect)
         } else {
           const endX = t.x + t.columns - 1 - widthOf(sizeLabel)
           if (endX > t.x + 1 + widthOf(label) + 1) {
-            text(frame, endX, y, sizeLabel, { bg, fg, dim: !isPicked }, rect)
+            text(frame, endX, y, sizeLabel, { bg, fg: isPicked ? "#27272a" : fg, dim: !isPicked }, rect)
           }
         }
       }

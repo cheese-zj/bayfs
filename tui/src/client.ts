@@ -220,14 +220,50 @@ function cleanError(err: unknown): Error {
   return new Error(firstLine)
 }
 
+export interface AuthClientEntry {
+  name: string
+  file_path: string
+  client_id: string
+  project_id: string
+  imported_at: string
+}
+
+export interface AuthScanCandidate {
+  path: string
+  project_id: string
+  client_id: string
+  mod_time: string
+}
+
+export interface AuthScanResult {
+  config_dir: string
+  default_client: string
+  clients: AuthClientEntry[]
+  accounts_count: number
+  downloads_candidates: AuthScanCandidate[]
+  urls: {
+    create_project: string
+    enable_drive_api: string
+    auth_overview: string
+    auth_audience: string
+    create_client: string
+  }
+}
+
 export class AgentDriveClient {
   readonly bin: string
-  readonly env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv
   private readonly previewCache = new Map<string, ReadResult>()
 
   constructor(bin = resolveBinaryPath(), env: NodeJS.ProcessEnv = process.env) {
     this.bin = bin
     this.env = env
+  }
+
+  /** Switches active environment variables (used when launching an in-TUI offline demo sandbox). */
+  setEnv(nextEnv: NodeJS.ProcessEnv): void {
+    this.env = nextEnv
+    this.previewCache.clear()
   }
 
   // Synchronous helper strictly for fast local SQLite reads (<10ms).
@@ -445,11 +481,142 @@ export class AgentDriveClient {
     this.openExternal(res.local_path)
     return res
   }
+
+  // --- Onboarding & OAuth helpers ---
+  authScan(dir?: string): AuthScanResult {
+    const args = ["auth", "scan"]
+    if (dir && dir.trim()) args.push("--dir", expandHome(dir))
+    return this.execLocalJSON<AuthScanResult>(args)
+  }
+
+  async authScanAsync(dir?: string): Promise<AuthScanResult> {
+    const args = ["auth", "scan"]
+    if (dir && dir.trim()) args.push("--dir", expandHome(dir))
+    return this.execAsyncJSON<AuthScanResult>(args)
+  }
+
+  async authImportClientAsync(fromPath: string, name = "default"): Promise<AuthClientEntry> {
+    return this.execAsyncJSON<AuthClientEntry>(["auth", "setup", "--from", expandHome(fromPath), "--name", name])
+  }
+
+  async seedDemoSandboxAsync(destDir: string, scenario: "hard" | "messy" = "hard"): Promise<{
+    config_dir: string
+    data_dir: string
+    mock_dir: string
+  }> {
+    return this.execAsyncJSON(["demo", "seed", destDir, "--scenario", scenario])
+  }
+}
+
+export type LoginState = "idle" | "running" | "success" | "error"
+
+/**
+ * Supervises `agentdrive auth login <account> --mode <mode>` asynchronously so the TUI
+ * stays responsive with animated white spinners and live browser-callback logs.
+ */
+export class LoginController {
+  private proc: ChildProcess | null = null
+  private readonly bin: string
+  private readonly getEnv: () => NodeJS.ProcessEnv
+  private readonly onUpdate: () => void
+  state: LoginState = "idle"
+  accountName = ""
+  mode: "agent-disk" | "readonly" | "full" = "agent-disk"
+  authUrl = ""
+  errorMessage = ""
+  logs: string[] = []
+
+  constructor(bin: string, getEnv: () => NodeJS.ProcessEnv, onUpdate: () => void) {
+    this.bin = bin
+    this.getEnv = getEnv
+    this.onUpdate = onUpdate
+  }
+
+  isRunning(): boolean {
+    return this.state === "running" && this.proc !== null && this.proc.exitCode === null
+  }
+
+  private pushLog(raw: string): void {
+    const line = raw.replace(/\r$/, "").trim()
+    if (!line) return
+    const urlMatch = line.match(/https:\/\/accounts\.google\.com\/\S+/)
+    if (urlMatch) {
+      this.authUrl = urlMatch[0]
+    }
+    this.logs.push(line)
+    if (this.logs.length > 80) {
+      this.logs = this.logs.slice(this.logs.length - 80)
+    }
+    this.onUpdate()
+  }
+
+  start(accountName: string, mode: "agent-disk" | "readonly" | "full", onDone: (ok: boolean, detail: string) => void): void {
+    if (this.isRunning()) return
+    this.accountName = accountName
+    this.mode = mode
+    this.state = "running"
+    this.authUrl = ""
+    this.errorMessage = ""
+    this.logs = [`Launching OAuth PKCE flow for "${accountName}" (${mode})...`]
+
+    const args = ["auth", "login", accountName, "--mode", mode]
+    const child = spawn(this.bin, args, { env: this.getEnv(), stdio: ["ignore", "pipe", "pipe"] })
+    this.proc = child
+
+    const consume = (chunk: Buffer) => {
+      for (const l of chunk.toString("utf8").split("\n")) {
+        this.pushLog(l)
+      }
+    }
+    child.stdout?.on("data", consume)
+    child.stderr?.on("data", consume)
+
+    child.on("error", (err) => {
+      this.state = "error"
+      this.errorMessage = err.message
+      this.proc = null
+      this.pushLog(`Error: ${err.message}`)
+      onDone(false, err.message)
+    })
+
+    child.on("exit", (code) => {
+      this.proc = null
+      if (code === 0) {
+        this.state = "success"
+        this.pushLog(`Connected "${accountName}" and synced SQLite index.`)
+        onDone(true, `Connected "${accountName}"`)
+      } else {
+        this.state = "error"
+        const lastErr = this.logs[this.logs.length - 1] ?? `exited with code ${code ?? -1}`
+        this.errorMessage = lastErr
+        onDone(false, lastErr)
+      }
+    })
+    this.onUpdate()
+  }
+
+  cancel(): void {
+    const child = this.proc
+    if (child && child.exitCode === null) {
+      try {
+        child.kill("SIGINT")
+      } catch {
+        // ignore
+      }
+    }
+    this.proc = null
+    if (this.state === "running") {
+      this.state = "idle"
+      this.pushLog("OAuth login cancelled.")
+    }
+    this.onUpdate()
+  }
 }
 
 export interface MountConfig {
   account: string // "" when all=true
   all: boolean
+  native: boolean
   addr: string
   mountPoint: string
   readWrite: boolean
@@ -462,20 +629,21 @@ export class MountController {
   private logs: string[] = []
   private readonly maxLogs = 200
   private readonly bin: string
-  private readonly env: NodeJS.ProcessEnv
+  private getEnv: () => NodeJS.ProcessEnv
   private readonly onUpdate: () => void
   config: MountConfig = {
     account: "",
     all: true,
+    native: false,
     addr: "127.0.0.1:8787",
     mountPoint: join(homedir(), "Drives", "agentdrive"),
     readWrite: false,
     blockStorms: false,
   }
 
-  constructor(bin: string, env: NodeJS.ProcessEnv, onUpdate: () => void) {
+  constructor(bin: string, envOrGetter: NodeJS.ProcessEnv | (() => NodeJS.ProcessEnv), onUpdate: () => void) {
     this.bin = bin
-    this.env = env
+    this.getEnv = typeof envOrGetter === "function" ? envOrGetter : () => envOrGetter
     this.onUpdate = onUpdate
   }
 
@@ -505,15 +673,24 @@ export class MountController {
     } else if (this.config.account) {
       args.push(this.config.account)
     }
-    args.push("--addr", this.config.addr)
-    if (this.config.mountPoint.trim()) {
-      args.push("--mount-point", expandHome(this.config.mountPoint))
+    if (this.config.native) {
+      args.push("--native")
+      if (this.config.addr === "127.0.0.1:8787") {
+        args.push("--addr", "127.0.0.1:8789")
+      } else {
+        args.push("--addr", this.config.addr)
+      }
+    } else {
+      args.push("--addr", this.config.addr)
+      if (this.config.mountPoint.trim()) {
+        args.push("--mount-point", expandHome(this.config.mountPoint))
+      }
     }
     if (this.config.readWrite) args.push("--read-write")
     if (this.config.blockStorms) args.push("--block-storms")
 
     this.pushLog(`Starting: agentdrive ${args.join(" ")}`)
-    const child = spawn(this.bin, args, { env: this.env, stdio: ["ignore", "pipe", "pipe"] })
+    const child = spawn(this.bin, args, { env: this.getEnv(), stdio: ["ignore", "pipe", "pipe"] })
     this.proc = child
 
     const consume = (chunk: Buffer) => {

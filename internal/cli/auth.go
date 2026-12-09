@@ -343,7 +343,83 @@ func newAuthCmd(st *rootState) *cobra.Command {
 		},
 	}
 
-	authCmd.AddCommand(setupCmd, loginCmd, clientsCmd, doctorCmd)
+	// auth scan (used by `agentdrive tui` onboarding radar and scripts)
+	var scanDir string
+	scanCmd := &cobra.Command{
+		Use:   "scan",
+		Short: "Inspect configured OAuth clients and scan ~/Downloads for client_secret_*.json",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			paths, err := st.resolvePaths()
+			if err != nil {
+				return err
+			}
+			cfg, err := config.Load(paths)
+			if err != nil {
+				return err
+			}
+
+			names := make([]string, 0, len(cfg.Clients))
+			for k := range cfg.Clients {
+				names = append(names, k)
+			}
+			sort.Strings(names)
+			clients := make([]config.ClientEntry, 0, len(names))
+			for _, n := range names {
+				clients = append(clients, cfg.Clients[n])
+			}
+
+			var found []auth.CandidateClientFile
+			if strings.TrimSpace(scanDir) != "" {
+				found = auth.FindClientSecretsInDir(scanDir)
+			} else {
+				found = auth.FindClientSecretsInDownloads()
+			}
+
+			type scanCandidate struct {
+				Path      string    `json:"path"`
+				ProjectID string    `json:"project_id"`
+				ClientID  string    `json:"client_id"`
+				ModTime   time.Time `json:"mod_time"`
+			}
+			candidates := make([]scanCandidate, 0, len(found))
+			for _, c := range found {
+				candidates = append(candidates, scanCandidate{
+					Path:      c.Path,
+					ProjectID: c.ProjectID,
+					ClientID:  c.ClientID,
+					ModTime:   c.ModTime,
+				})
+			}
+
+			resp := map[string]any{
+				"config_dir":           paths.ConfigDir,
+				"default_client":       cfg.DefaultClient,
+				"clients":              clients,
+				"accounts_count":       len(cfg.Accounts),
+				"downloads_candidates": candidates,
+				"urls": map[string]string{
+					"create_project":   auth.URLCreateProject,
+					"enable_drive_api": auth.URLEnableDriveAPI,
+					"auth_overview":    auth.URLAuthOverview,
+					"auth_audience":    auth.URLAuthAudience,
+					"create_client":    auth.URLCreateClient,
+				},
+			}
+			if st.jsonOut {
+				return st.printJSON(cmd.OutOrStdout(), resp)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Configured OAuth clients: %d (default: %s)\n", len(clients), cfg.DefaultClient)
+			fmt.Fprintf(cmd.OutOrStdout(), "Connected accounts:       %d\n", len(cfg.Accounts))
+			fmt.Fprintf(cmd.OutOrStdout(), "Downloads candidates:     %d\n", len(candidates))
+			for _, c := range candidates {
+				fmt.Fprintf(cmd.OutOrStdout(), "  - %s (project=%s)\n", c.Path, c.ProjectID)
+			}
+			return nil
+		},
+	}
+	scanCmd.Flags().StringVar(&scanDir, "dir", "", "Directory to scan instead of ~/Downloads")
+
+	authCmd.AddCommand(setupCmd, loginCmd, clientsCmd, doctorCmd, scanCmd)
 	return authCmd
 }
 

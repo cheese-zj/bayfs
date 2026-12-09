@@ -100,11 +100,17 @@ test("agentdrive TUI supports real file mutations, Treemap, 1-Click Dedupe/Rollb
       assert.match(screen, /Rolled back/)
       assert.match(screen, /Exact Dups: 3/, "expected duplicates restored after 1-click rollback")
 
-      // 4. Mount & Workspace Control Center ('4') shows Mount controls AND live unified diff, then pushes ('P')!
+      // 4. Mount & Workspace Control Center ('4') shows Mount controls (WebDAV + Native File Provider toggle) AND live unified diff, then pushes ('P')!
       app.press("4")
       screen = app.screen().join("\n")
-      assert.match(screen, /WebDAV Mount Controller/)
+      assert.match(screen, /macOS Kext-Free WebDAV Mount/)
       assert.match(screen, /Updated inside TUI test!/)
+      app.press("N")
+      screen = app.screen().join("\n")
+      assert.match(screen, /Native File Provider/)
+      app.press("N")
+      screen = app.screen().join("\n")
+      assert.match(screen, /Loopback WebDAV/)
 
       app.press("P")
       screen = await waitForScreen(app, /Pushed 1 change/)
@@ -138,6 +144,85 @@ test("agentdrive TUI supports real file mutations, Treemap, 1-Click Dedupe/Rollb
       app.press("ctrl+q")
       await new Promise((r) => setTimeout(r, 30))
       assert.equal(exitCode, 0, "expected ctrl+q to invoke onExit(0)")
+    } finally {
+      await cleanup()
+    }
+  } finally {
+    rmSync(labDir, { recursive: true, force: true })
+  }
+})
+
+test("agentdrive TUI auto-launches Onboarding Studio on zero accounts, scans/imports OAuth JSON, copies MCP config, and seeds offline demo", async () => {
+  const labDir = mkdtempSync(join(tmpdir(), "agentdrive-tui-onboard-"))
+  try {
+    const bin = resolveBinaryPath()
+    const cfgDir = join(labDir, "config")
+    const dataDir = join(labDir, "data")
+    const dlDir = join(labDir, "downloads")
+    mkdirSync(cfgDir, { recursive: true })
+    mkdirSync(dataDir, { recursive: true })
+    mkdirSync(dlDir, { recursive: true })
+
+    // Place a valid Desktop App OAuth client JSON in the simulated ~/Downloads folder.
+    const fakeClientJSON = JSON.stringify({
+      installed: {
+        client_id: "1234567890-testclient.apps.googleusercontent.com",
+        project_id: "agentdrive-onboard-test",
+        auth_uri: "https://accounts.google.com/o/oauth2/auth",
+        token_uri: "https://oauth2.googleapis.com/token",
+        client_secret: "GOCSPX-test-secret-for-unit-test",
+        redirect_uris: ["http://localhost"],
+      },
+    })
+    writeFileSync(join(dlDir, "client_secret_test_desktop.json"), fakeClientJSON, "utf8")
+
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      AGENTDRIVE_CONFIG_DIR: cfgDir,
+      AGENTDRIVE_DATA_DIR: dataDir,
+    }
+    const client = new AgentDriveClient(bin, env)
+    const { view, keys, theme, cleanup } = createAgentDriveApp(client, { scanDir: dlDir })
+    const app = createTestApp({ columns: 124, rows: 34, mouse: true, view, keys, theme })
+
+    try {
+      // 1. Auto-launches into Onboarding Studio (01 Welcome) with animated white light-wave shader.
+      app.advance(120)
+      let screen = app.screen().join("\n")
+      assert.match(screen, /A G E N T D R I V E/)
+      assert.match(screen, /01 Welcome/)
+      assert.match(screen, /Connect Google Drive/)
+
+      // 2. Press Enter -> enters Stage 2 (02 OAuth Client) with live Downloads radar detecting our JSON!
+      app.press("enter")
+      app.advance(120)
+      screen = await waitForScreen(app, /client_secret_test_desktop\.json/)
+      assert.match(screen, /02 OAuth Client/)
+      assert.match(screen, /LOCKED/)
+      assert.match(screen, /agentdrive-onboard-test/)
+
+      // 3. Press Enter -> imports the detected Desktop App JSON and advances cleanly to Stage 3 (03 Connect Drive).
+      app.press("enter")
+      screen = await waitForScreen(app, /◆ 03 Connect Drive/)
+      assert.match(screen, /agent-disk\s+\(Recommended\)/)
+      assert.match(screen, /drive\.file/)
+
+      // 4. Esc back to Welcome, press 'm' -> Stage 4 (04 Wire MCP) and copy Claude Code MCP config!
+      app.press("escape")
+      app.press("escape")
+      app.press("m")
+      app.advance(120)
+      screen = app.screen().join("\n")
+      assert.match(screen, /Copy MCP Client Config/)
+      assert.match(screen, /claude mcp add agentdrive/)
+      app.press("c")
+      assert.ok(app.copied().some((c) => c.includes("claude mcp add agentdrive")), "expected Claude Code MCP snippet copied")
+
+      // 5. Press 'd' to launch the 10-second offline demo sandbox directly from Onboarding!
+      app.press("d")
+      screen = await waitForScreen(app, /personal \(agent-disk · rw\)/, 6000)
+      assert.match(screen, /Offline demo ready/)
+      assert.match(screen, /5\.00 TB free/)
     } finally {
       await cleanup()
     }

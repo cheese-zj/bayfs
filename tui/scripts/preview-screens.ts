@@ -46,6 +46,10 @@ try {
   app.press("4")
   dump("TAB 4: MOUNT & WORKSPACE CONTROL CENTER")
 
+  app.press("6")
+  app.advance(120)
+  dump("TAB 6: GUIDED ONBOARDING STUDIO")
+
   app.press("ctrl+k")
   dump("OVERLAY: CTRL+K COMMAND PALETTE")
 
