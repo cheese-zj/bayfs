@@ -7,8 +7,8 @@ OUT_DIR="${1:-$REPO_DIR/dist-site}"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR/assets"
 
-# Copy static site files (HTML, CSS, JS, robots, sitemap, Cloudflare _headers)
-for f in index.html styles.css app.js robots.txt sitemap.xml _headers; do
+# Copy static site files (HTML, CSS, JS, 404, robots, sitemap, Cloudflare _headers & _redirects)
+for f in index.html 404.html styles.css app.js robots.txt sitemap.xml _headers _redirects; do
   if [ -f "$REPO_DIR/site/$f" ]; then
     cp "$REPO_DIR/site/$f" "$OUT_DIR/$f"
   fi
