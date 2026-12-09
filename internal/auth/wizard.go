@@ -154,7 +154,7 @@ func RunSetupWizard(paths config.Paths, cfg *config.Config, opts WizardOptions) 
 		for _, n := range st.notes {
 			fmt.Fprintf(out, "  - %s\n", n)
 		}
-		if !opts.NoBrowser {
+		if !opts.NoBrowser && CanOpenBrowser() {
 			fmt.Fprint(out, "Press Enter to open this page in your browser (or type 's' to skip opening): ")
 			ans, _ := reader.ReadString('\n')
 			if strings.TrimSpace(strings.ToLower(ans)) != "s" {

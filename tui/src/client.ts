@@ -467,11 +467,16 @@ export class AgentDriveClient {
     return this.execLocalJSON<RollbackResult>(args)
   }
 
-  openExternal(target: string): void {
+  openExternal(target: string): boolean {
+    if (process.platform !== "darwin" && process.platform !== "win32" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
+      return false
+    }
     const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open"
     const args = process.platform === "win32" ? ["/c", "start", "", target] : [target]
     const child = spawn(cmd, args, { detached: true, stdio: "ignore" })
+    child.on("error", () => {})
     child.unref()
+    return true
   }
 
   async openLocalFileAsync(remoteTarget: string, fallbackName: string): Promise<DownloadResult> {
@@ -673,7 +678,8 @@ export class MountController {
     } else if (this.config.account) {
       args.push(this.config.account)
     }
-    if (this.config.native) {
+    const useNative = process.platform === "darwin" && this.config.native
+    if (useNative) {
       args.push("--native")
       if (this.config.addr === "127.0.0.1:8787") {
         args.push("--addr", "127.0.0.1:8789")

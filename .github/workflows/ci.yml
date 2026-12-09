@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tui/package-lock.json
+
+      - name: Go vet and tests
+        run: |
+          go vet ./...
+          go test -race -timeout 60s ./...
+
+      - name: Cross-compile binaries
+        run: |
+          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            echo "Verifying ${GOOS}/${GOARCH}..."
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -o /dev/null ./cmd/agentdrive
+          done
+
+      - name: Build binary and run TUI checks
+        run: |
+          go build -o bin/agentdrive ./cmd/agentdrive
+          npm --prefix tui ci
+          npx --yes --package=typescript tsc -p tui/tsconfig.json --noEmit
+          npm --prefix tui test
+
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tui/package-lock.json
+
+      - name: Go vet, build, and tests
+        run: |
+          go vet ./...
+          go test -race -timeout 60s ./...
+          go build -o bin/agentdrive ./cmd/agentdrive
+
+      - name: Run TUI checks
+        run: |
+          npm --prefix tui ci
+          npx --yes --package=typescript tsc -p tui/tsconfig.json --noEmit
+          npm --prefix tui test

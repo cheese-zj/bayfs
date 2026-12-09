@@ -162,6 +162,7 @@ function isFocused(frame: Frame, id: string): boolean {
 }
 
 export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOptions = {}) {
+  const isDarwin = process.platform === "darwin"
   let redrawHook: (() => void) | null = null
   const triggerRedraw = () => redrawHook?.()
   let quitting = false
@@ -388,7 +389,9 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
         `- **Path:** \`${entry.account}:${entry.path}\``,
         "",
         "> **Size / binary guard active:** skipping automatic blob download.",
-        "> Press **p** to download, **o** to open in macOS, or **O** for Drive web.",
+        isDarwin
+          ? "> Press **p** to download, **o** to open in macOS, or **O** for Drive web."
+          : "> Press **p** to download, **o** to open locally, or **O** for Drive web.",
       ].join("\n")
       return
     }
@@ -705,7 +708,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       },
       {
         id: "open-local",
-        label: "Open selected file locally in macOS Preview/app",
+        label: isDarwin ? "Open selected file locally in macOS Preview/app" : "Open selected file in local desktop app",
         hint: "o",
         run: () => {
           if (!e || e.is_folder) {
@@ -727,8 +730,8 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
             setStatus("No web link available for selected item", true)
             return
           }
-          client.openExternal(e.web_view_link)
-          setStatus(`Opened ${e.name} in browser`)
+          const opened = client.openExternal(e.web_view_link)
+          setStatus(opened ? `Opened ${e.name} in browser` : `Web URL: ${e.web_view_link}`)
         },
       },
       {
@@ -782,7 +785,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       },
       {
         id: "toggle-mount",
-        label: mountCtrl.isRunning() ? "Stop live macOS WebDAV Mount" : "Start live macOS WebDAV Mount",
+        label: mountCtrl.isRunning() ? "Stop live WebDAV Mount" : "Start live WebDAV Mount",
         hint: "s",
         run: () => {
           activeTab = "mount"
@@ -820,20 +823,24 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
           switchTab("setup")
         },
       },
-      {
-        id: "toggle-native-fp",
-        label: mountCtrl.config.native ? "Switch mount backend to WebDAV" : "Switch mount backend to Native macOS File Provider (--native)",
-        hint: "N",
-        run: () => {
-          switchTab("mount")
-          if (!mountCtrl.isRunning()) {
-            mountCtrl.config.native = !mountCtrl.config.native
-            setStatus(mountCtrl.config.native ? "Mount backend: Native macOS File Provider (--native)" : "Mount backend: Kext-free WebDAV")
-          } else {
-            setStatus("Stop active mount before switching backend", true)
-          }
-        },
-      },
+      ...(isDarwin
+        ? [
+            {
+              id: "toggle-native-fp",
+              label: mountCtrl.config.native ? "Switch mount backend to WebDAV" : "Switch mount backend to Native macOS File Provider (--native)",
+              hint: "N",
+              run: () => {
+                switchTab("mount")
+                if (!mountCtrl.isRunning()) {
+                  mountCtrl.config.native = !mountCtrl.config.native
+                  setStatus(mountCtrl.config.native ? "Mount backend: Native macOS File Provider (--native)" : "Mount backend: Kext-free WebDAV")
+                } else {
+                  setStatus("Stop active mount before switching backend", true)
+                }
+              },
+            },
+          ]
+        : []),
       {
         id: "copy-mcp-claude",
         label: "Copy Claude Code MCP command to clipboard",
@@ -1005,7 +1012,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
         frame,
         x + 2,
         topRow.y,
-        mountCtrl.config.native ? "● NATIVE FILE PROVIDER" : "● WEBDAV MOUNTED",
+        isDarwin && mountCtrl.config.native ? "● NATIVE FILE PROVIDER" : "● WEBDAV MOUNTED",
         timeSec,
         { bg: PALETTE.surface, bold: true },
       )
@@ -1370,10 +1377,15 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
   function drawMountWorkspaceTab(frame: Frame, rect: Rect) {
     const [leftPane, rightPane] = split(rect, "columns", [-1, -1])
 
-    // Left: Live macOS Native File Provider + Kext-Free WebDAV Mount Controller
+    // Left: Native File Provider (macOS) + Kext-Free WebDAV Mount Controller
     const running = mountCtrl.isRunning()
+    const useNative = isDarwin && mountCtrl.config.native
     const mountInner = drawHairlinePanel(frame, leftPane, {
-      title: mountCtrl.config.native ? "macOS Native File Provider (--native)" : "macOS Kext-Free WebDAV Mount",
+      title: isDarwin
+        ? useNative
+          ? "macOS Native File Provider (--native)"
+          : "macOS Kext-Free WebDAV Mount"
+        : "Linux Loopback WebDAV Mount",
       badge: running ? "LIVE" : "STOPPED",
       focused: isFocused(frame, "mount-log"),
     })
@@ -1390,7 +1402,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       frame,
       mHeader.x + 1,
       mHeader.y + 1,
-      `Backend: ${mountCtrl.config.native ? "Native File Provider (Finder Locations)" : "Loopback WebDAV (zero kext)"}`,
+      `Backend: ${useNative ? "Native File Provider (Finder Locations)" : "Loopback WebDAV (zero kext)"}`,
       ACCENT,
     )
     text(
@@ -1405,7 +1417,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       mHeader.x + 1,
       mHeader.y + 3,
       truncate(
-        mountCtrl.config.native
+        useNative
           ? `Target:  ~/Library/CloudStorage (bridge http://127.0.0.1:8789)`
           : `Mount:   ${mountCtrl.config.mountPoint} (${mountCtrl.config.addr})`,
         Math.max(12, mHeader.columns - 2),
@@ -1416,7 +1428,12 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       frame,
       mHeader.x + 1,
       mHeader.y + 5,
-      truncate("[s] Start/Stop  [N] Native/WebDAV  [w] RO/RW  [M] Scope  [f] Finder", Math.max(12, mHeader.columns - 2)),
+      truncate(
+        isDarwin
+          ? "[s] Start/Stop  [N] Native/WebDAV  [w] RO/RW  [M] Scope  [f] Finder"
+          : "[s] Start/Stop  [w] RO/RW  [M] Scope  [f] File Manager",
+        Math.max(12, mHeader.columns - 2),
+      ),
       INFO,
     )
 
@@ -1430,7 +1447,14 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       {
         id: "mount-log",
         label: "Mount Log",
-        lines: mLines.length > 0 ? mLines : ["Press [s] to start mount ([N] switches between Native File Provider and WebDAV)."],
+        lines:
+          mLines.length > 0
+            ? mLines
+            : [
+                isDarwin
+                  ? "Press [s] to start mount ([N] switches between Native File Provider and WebDAV)."
+                  : "Press [s] to start WebDAV mount (GVfs / davfs2 or manual loopback URL).",
+              ],
         stickToEnd: true,
       },
       (root) => ScrollArea.Viewport(root, logBox),
@@ -1740,13 +1764,20 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
         { action: "", keys: ["e"], description: "apply" },
         { action: "", keys: ["u"], description: "undo" },
       ],
-      mount: [
-        { action: "", keys: ["s"], description: "start/stop" },
-        { action: "", keys: ["N"], description: "native/webdav" },
-        { action: "", keys: ["f"], description: "finder" },
-        { action: "", keys: ["b"], description: "bind ws" },
-        { action: "", keys: ["p/d/P"], description: "pull/dry/push" },
-      ],
+      mount: isDarwin
+        ? [
+            { action: "", keys: ["s"], description: "start/stop" },
+            { action: "", keys: ["N"], description: "native/webdav" },
+            { action: "", keys: ["f"], description: "finder" },
+            { action: "", keys: ["b"], description: "bind ws" },
+            { action: "", keys: ["p/d/P"], description: "pull/dry/push" },
+          ]
+        : [
+            { action: "", keys: ["s"], description: "start/stop" },
+            { action: "", keys: ["f"], description: "open manager" },
+            { action: "", keys: ["b"], description: "bind ws" },
+            { action: "", keys: ["p/d/P"], description: "pull/dry/push" },
+          ],
       search: [
         { action: "", keys: ["ctrl+t"], description: "local/remote" },
         { action: "", keys: ["enter"], description: "jump to explorer" },
@@ -1935,8 +1966,8 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
           return true
         }
         if (key.text === "O" && e?.web_view_link) {
-          client.openExternal(e.web_view_link)
-          setStatus(`Opened ${e.name} in browser`)
+          const opened = client.openExternal(e.web_view_link)
+          setStatus(opened ? `Opened ${e.name} in browser` : `Web URL: ${e.web_view_link}`)
           return true
         }
       }
@@ -2000,6 +2031,10 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
           return true
         }
         if (key.text === "N" && !mountCtrl.isRunning()) {
+          if (!isDarwin) {
+            setStatus("Native File Provider (--native) is macOS-only; using Loopback WebDAV")
+            return true
+          }
           mountCtrl.config.native = !mountCtrl.config.native
           setStatus(
             mountCtrl.config.native
@@ -2019,8 +2054,12 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
           return true
         }
         if (key.text === "f") {
-          client.openExternal(mountCtrl.config.mountPoint)
-          setStatus(`Opened ${mountCtrl.config.mountPoint} in Finder`)
+          const opened = client.openExternal(mountCtrl.config.mountPoint)
+          if (!opened) {
+            setStatus(`No desktop display; WebDAV URL http://${mountCtrl.config.addr}`, true)
+          } else {
+            setStatus(isDarwin ? `Opened ${mountCtrl.config.mountPoint} in Finder` : `Opened ${mountCtrl.config.mountPoint} in file manager`)
+          }
           return true
         }
         if (key.text === "b") {

@@ -498,7 +498,9 @@ export class OnboardingStudio {
       ["Isolated by default", "drive.file restricts agents to AgentDrive/"],
       ["Instant SQLite index", "tree/ls/audit in <5 ms with 0 API calls"],
       ["Atomic 1-click undo", "Every plan writes a rollback journal"],
-      ["Native macOS mount", "File Provider (--native) or WebDAV, 0 kext"],
+      process.platform === "darwin"
+        ? ["Native macOS mount", "File Provider (--native) or WebDAV, 0 kext"]
+        : ["Local Drive mount", "Zero-kext WebDAV (GVfs / davfs2 / loopback)"],
       ["No CASA / no limits", "Your own private GCP Desktop App client"],
     ]
     let y = infoInner.y

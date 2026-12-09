@@ -207,15 +207,25 @@ func LoginWithBrowser(ctx context.Context, oauthCfg *oauth2.Config, out io.Write
 	}()
 
 	fmt.Fprintln(out, "")
-	fmt.Fprintln(out, "Opening Google sign-in in your browser...")
+	browserOpened := false
+	if !noBrowser && CanOpenBrowser() {
+		if err := OpenBrowser(authURL); err == nil {
+			browserOpened = true
+		}
+	}
+	if browserOpened {
+		fmt.Fprintln(out, "Opening Google sign-in in your browser...")
+		fmt.Fprintf(out, "If the browser does not open, visit:\n  %s\n\n", authURL)
+	} else {
+		fmt.Fprintln(out, "Open this URL in your browser to sign in:")
+		fmt.Fprintf(out, "  %s\n\n", authURL)
+		if runtime.GOOS != "darwin" && runtime.GOOS != "windows" && !CanOpenBrowser() {
+			fmt.Fprintf(out, "Headless/SSH note: forward the loopback callback port from your local machine:\n  ssh -L %d:127.0.0.1:%d <user>@<host>\n\n", addr.Port, addr.Port)
+		}
+	}
 	fmt.Fprintln(out, "Note: Google will show 'This app isn't verified' because it is your own private Cloud project.")
 	fmt.Fprintln(out, "      Click  Advanced -> Go to <your app> (unsafe)  to continue.")
 	fmt.Fprintln(out, "")
-	fmt.Fprintf(out, "If the browser does not open, visit:\n  %s\n\n", authURL)
-
-	if !noBrowser {
-		_ = OpenBrowser(authURL)
-	}
 
 	select {
 	case <-ctx.Done():
@@ -254,6 +264,24 @@ func TokenSourceForAccount(ctx context.Context, paths config.Paths, cfg *config.
 	return NewPersistingTokenSource(ctx, oauthCfg, tok, tokPath), nil
 }
 
+// CanOpenBrowser reports whether a local desktop browser opener is available.
+func CanOpenBrowser() bool {
+	switch runtime.GOOS {
+	case "darwin", "windows":
+		return true
+	default:
+		return canOpenUnixBrowser(os.Getenv, exec.LookPath)
+	}
+}
+
+func canOpenUnixBrowser(getenv func(string) string, lookPath func(string) (string, error)) bool {
+	if getenv("DISPLAY") == "" && getenv("WAYLAND_DISPLAY") == "" {
+		return false
+	}
+	_, err := lookPath("xdg-open")
+	return err == nil
+}
+
 // OpenBrowser opens url in the user's default system browser.
 func OpenBrowser(url string) error {
 	var cmd *exec.Cmd
@@ -263,7 +291,14 @@ func OpenBrowser(url string) error {
 	case "windows":
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
 	default:
-		cmd = exec.Command("xdg-open", url)
+		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+			return errors.New("no graphical display detected (DISPLAY and WAYLAND_DISPLAY are unset)")
+		}
+		xdg, err := exec.LookPath("xdg-open")
+		if err != nil {
+			return errors.New("xdg-open not found in PATH")
+		}
+		cmd = exec.Command(xdg, url)
 	}
 	return cmd.Start()
 }

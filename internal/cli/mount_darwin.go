@@ -3,8 +3,9 @@
 package cli
 
 import (
-	"os"
-	"path/filepath"
+	"context"
+	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -17,17 +18,7 @@ func inspectMountPoint(mountPoint string) (isMounted bool, healthy bool) {
 	if !isInDarwinMountTable(mountPoint) {
 		return false, true
 	}
-	ch := make(chan error, 1)
-	go func() {
-		_, err := os.ReadDir(mountPoint)
-		ch <- err
-	}()
-	select {
-	case err := <-ch:
-		return true, err == nil
-	case <-time.After(1500 * time.Millisecond):
-		return true, false
-	}
+	return true, probeDirHealth(mountPoint, 1500*time.Millisecond)
 }
 
 func isInDarwinMountTable(mountPoint string) bool {
@@ -50,15 +41,67 @@ func isInDarwinMountTable(mountPoint string) bool {
 	return false
 }
 
-func cleanMountTarget(p string) string {
-	p = filepath.Clean(p)
-	// Resolve symlinks on the parent directory (e.g. /tmp -> /private/tmp on macOS)
-	// without calling Stat/EvalSymlinks on mountPoint itself (which could block if stale).
-	dir, base := filepath.Split(p)
-	if dir != "" {
-		if resolvedDir, err := filepath.EvalSymlinks(filepath.Clean(dir)); err == nil {
-			return filepath.Join(resolvedDir, base)
+func mountWebDAVBackend(ctx context.Context, spec webdavMountSpec) (bool, string, func() error, error) {
+	if spec.MountPoint == "" {
+		fmt.Fprintf(spec.Out, "Finder: press Cmd+K and connect to %s (press Ctrl+C to stop)\n", spec.URL)
+		return false, "", nil, nil
+	}
+
+	if err := prepareMountPoint(spec.MountPoint, unmountMacMountPoint, spec.Logf); err != nil {
+		return false, "", nil, err
+	}
+
+	vol := strings.TrimSpace(spec.VolumeName)
+	if vol == "" {
+		if spec.AccountLabel != "" {
+			vol = "AgentDrive (" + spec.AccountLabel + ")"
+		} else {
+			vol = "AgentDrive"
 		}
 	}
-	return p
+
+	mountArgs := []string{"-S", "-v", vol}
+	if !spec.ReadWrite {
+		mountArgs = append(mountArgs, "-o", "rdonly")
+	}
+	mountArgs = append(mountArgs, spec.URL, spec.MountPoint)
+
+	mountCtx, mountCancel := context.WithTimeout(ctx, 15*time.Second)
+	mc := exec.CommandContext(mountCtx, "mount_webdav", mountArgs...)
+	out, err := mc.CombinedOutput()
+	mountCancel()
+	if err != nil {
+		return false, "", nil, fmt.Errorf("mount_webdav %s -> %s failed: %w (%s)", spec.URL, spec.MountPoint, err, strings.TrimSpace(string(out)))
+	}
+
+	fmt.Fprintf(spec.Out, "Mounted %q at %s (press Ctrl+C to unmount and stop)\n", vol, spec.MountPoint)
+	if spec.OpenManager {
+		_ = exec.Command("open", spec.MountPoint).Start()
+	}
+	return true, spec.MountPoint, func() error { return unmountMacMountPoint(spec.MountPoint) }, nil
+}
+
+func unmountMacMountPoint(mountPoint string) error {
+	attempts := [][]string{
+		{"umount", mountPoint},
+		{"diskutil", "unmount", mountPoint},
+		{"diskutil", "unmount", "force", mountPoint},
+		{"umount", "-f", mountPoint},
+	}
+	var lastErr error
+	for _, argv := range attempts {
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+		out, err := cmd.CombinedOutput()
+		cancel()
+		if err == nil {
+			return nil
+		}
+		mounted, _ := inspectMountPoint(mountPoint)
+		if !mounted {
+			return nil
+		}
+		lastErr = fmt.Errorf("%s: %w (%s)", strings.Join(argv, " "), err, strings.TrimSpace(string(out)))
+	}
+	return lastErr
 }

@@ -22,11 +22,11 @@ func newTuiCmd(st *rootState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "tui",
 		Short: "Launch the interactive terminal UI (Setup Wizard, Explorer, Treemap, Dedupe, Mount & Search)",
-		Long: `Launch the interactive Vercel Labs terminal UI for Google Drive:
+		Long: `Launch the interactive terminal UI for Google Drive:
   1 Explorer      — async previews, mkdir, upload, download, rename, move, trash, open
   2 Treemap       — DaisyDisk-style visual storage map over instant SQLite metadata
   3 Dedupe & Plan — select duplicates/empty folders, compile cleanup plans, apply & undo
-  4 Mount & Sync  — start/stop native macOS File Provider or WebDAV mount + workspace diff/push
+  4 Mount & Sync  — start/stop WebDAV or macOS File Provider mount + workspace diff/push
   5 Search        — multi-account instant SQLite + remote full-text search with jump
   6 Setup         — interactive Google Drive OAuth onboarding, live Downloads radar & MCP setup`,
 		RunE: func(cmd *cobra.Command, _ []string) error {

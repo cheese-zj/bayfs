@@ -100,17 +100,25 @@ test("agentdrive TUI supports real file mutations, Treemap, 1-Click Dedupe/Rollb
       assert.match(screen, /Rolled back/)
       assert.match(screen, /Exact Dups: 3/, "expected duplicates restored after 1-click rollback")
 
-      // 4. Mount & Workspace Control Center ('4') shows Mount controls (WebDAV + Native File Provider toggle) AND live unified diff, then pushes ('P')!
+      // 4. Mount & Workspace Control Center ('4') shows Mount controls (WebDAV + macOS Native File Provider toggle) AND live unified diff, then pushes ('P')!
       app.press("4")
       screen = app.screen().join("\n")
-      assert.match(screen, /macOS Kext-Free WebDAV Mount/)
-      assert.match(screen, /Updated inside TUI test!/)
-      app.press("N")
-      screen = app.screen().join("\n")
-      assert.match(screen, /Native File Provider/)
-      app.press("N")
-      screen = app.screen().join("\n")
-      assert.match(screen, /Loopback WebDAV/)
+      if (process.platform === "darwin") {
+        assert.match(screen, /macOS Kext-Free WebDAV Mount/)
+        assert.match(screen, /Updated inside TUI test!/)
+        app.press("N")
+        screen = app.screen().join("\n")
+        assert.match(screen, /Native File Provider/)
+        app.press("N")
+        screen = app.screen().join("\n")
+        assert.match(screen, /Loopback WebDAV/)
+      } else {
+        assert.match(screen, /Linux Loopback WebDAV Mount/)
+        assert.match(screen, /Updated inside TUI test!/)
+        app.press("N")
+        screen = app.screen().join("\n")
+        assert.match(screen, /Loopback WebDAV/)
+      }
 
       app.press("P")
       screen = await waitForScreen(app, /Pushed 1 change/)

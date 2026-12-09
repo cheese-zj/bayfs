@@ -4,7 +4,8 @@ package cli
 
 import (
 	"context"
-	"errors"
+	"fmt"
+	"runtime"
 	"time"
 
 	"github.com/cheese-zj/agentdrive/internal/config"
@@ -31,7 +32,7 @@ func runNativeFileProviderMount(
 	_ nativeMountOptions,
 	_ func(string, ...any),
 ) error {
-	return errors.New("--native File Provider mount is only supported on macOS")
+	return fmt.Errorf("--native File Provider mount is only supported on macOS; on %s, use loopback WebDAV instead (`agentdrive mount --all`)", runtime.GOOS)
 }
 
 func newMountNativeSubcmds(_ *rootState) []*cobra.Command {
