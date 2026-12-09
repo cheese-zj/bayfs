@@ -41,8 +41,14 @@ test("agentdrive TUI supports real file mutations, Treemap, 1-Click Dedupe/Rollb
     writeFileSync(join(wsDir, "final_v2_FINAL_draft.md"), "# Paper Abstract: Nested Policy Control\nUpdated inside TUI test!\n")
 
     const client = new AgentDriveClient(bin, env)
-    const { view, keys, theme, cleanup } = createAgentDriveApp(client, { workspaceDir: wsDir })
-    const app = createTestApp({ columns: 124, rows: 34, view, keys, theme })
+    let exitCode: number | null = null
+    const { view, keys, theme, cleanup } = createAgentDriveApp(client, {
+      workspaceDir: wsDir,
+      onExit: (code) => {
+        exitCode = code
+      },
+    })
+    const app = createTestApp({ columns: 124, rows: 34, mouse: true, view, keys, theme })
     const agent = createAgent(app)
 
     try {
@@ -104,13 +110,34 @@ test("agentdrive TUI supports real file mutations, Treemap, 1-Click Dedupe/Rollb
       screen = await waitForScreen(app, /Pushed 1 change/)
       assert.match(screen, /Pushed 1 change/)
 
-      // 5. Search tab ('5') driven by Vercel Labs tui/agent + Enter jumps to Explorer!
+      // 5. Search tab ('5'): mouse events, focused search input, Enter jump to Explorer, and ctrl+q exit!
       app.press("5")
+      // Mouse click outside any interactive region routes through point() -> options.keys (regression for frame.focused crash).
+      app.click(0, 0)
+      assert.equal(app.focus("search-input"), true, "expected search-input to accept focus")
+      assert.equal(app.focused(), "search-input/field")
+      // Backspace on empty search input falls through Input.Field to options.keys; must not crash or leave Search tab.
+      app.press("backspace")
+      app.type("1")
+      assert.match(app.screen().join("\n"), /Multi-Account Search/, "typing '1' in search-input must not switch tabs")
+      app.press("backspace")
+
       const actRes = agent.act({
         steps: [{ ref: "Search Query", action: "type", args: ["budget"] }],
       })
       assert.equal(actRes.ok, true, `agent.act failed: ${actRes.error}`)
       assert.match(actRes.snapshot.screen.join("\n"), /budget\.csv/)
+
+      // Tab to search results and press Enter to jump to Explorer on the highlighted hit.
+      assert.equal(app.focus("search-results"), true, "expected search-results to accept focus")
+      app.press("enter")
+      screen = app.screen().join("\n")
+      assert.match(screen, /Jumped to .*budget\.csv/)
+
+      // 6. ctrl+q stops mount and calls onExit(0) without crashing (regression for frame.exit bug).
+      app.press("ctrl+q")
+      await new Promise((r) => setTimeout(r, 30))
+      assert.equal(exitCode, 0, "expected ctrl+q to invoke onExit(0)")
     } finally {
       await cleanup()
     }

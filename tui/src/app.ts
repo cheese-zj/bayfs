@@ -49,6 +49,7 @@ export interface InitialTuiOptions {
   tab?: TabKey
   planPath?: string
   workspaceDir?: string
+  onExit?: (code: number) => void
 }
 
 const theme: Theme = {
@@ -130,9 +131,14 @@ function joinRemotePath(base: string, name: string): string {
   return cleanBase === "" || cleanBase === "/" ? `/${name}` : `${cleanBase}/${name}`
 }
 
+function isFocused(frame: Frame, id: string): boolean {
+  return frame.focused === id || frame.focused.startsWith(`${id}/`)
+}
+
 export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOptions = {}) {
   let redrawHook: (() => void) | null = null
   const triggerRedraw = () => redrawHook?.()
+  let quitting = false
 
   let accounts: AccountSummary[] = []
   let activeAccount = opts.account ?? ""
@@ -502,7 +508,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
     if (!searchRemote) {
       try {
         searchHits = client.searchLocal(trimmed, 50)
-        searchHighlight = searchHits[0]?.id ?? ""
+        searchHighlight = searchHits[0] ? `${searchHits[0].account}:${searchHits[0].id}` : ""
         setStatus(`${searchHits.length} instant SQLite hit(s) for "${trimmed}"`)
       } catch (err) {
         setStatus(`Search error: ${(err as Error).message}`, true)
@@ -516,7 +522,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       .then((hits) => {
         searchBusy = false
         searchHits = hits
-        searchHighlight = hits[0]?.id ?? ""
+        searchHighlight = hits[0] ? `${hits[0].account}:${hits[0].id}` : ""
         setStatus(`${hits.length} remote full-text hit(s) for "${trimmed}"`)
       })
       .catch((err) => {
@@ -1588,7 +1594,10 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
 
   function keys(key: Key, frame: Frame): boolean {
     if (key.ctrl && key.name === "char" && key.text === "q") {
-      void mountCtrl.stop().finally(() => frame.exit(0))
+      if (!quitting) {
+        quitting = true
+        void mountCtrl.stop().finally(() => opts.onExit?.(0))
+      }
       return true
     }
     if (key.ctrl && key.name === "char" && key.text === "k") {
@@ -1633,7 +1642,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
     }
 
     // Avoid hijacking typing while focused in Search Input.
-    if (activeTab === "search" && frame.focused() === "search-input") {
+    if (activeTab === "search" && isFocused(frame, "search-input")) {
       return false
     }
 

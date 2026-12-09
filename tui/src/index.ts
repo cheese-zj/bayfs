@@ -30,9 +30,13 @@ function parseArgs(argv: string[]): InitialTuiOptions {
 
 const opts = parseArgs(process.argv.slice(2))
 const client = new AgentDriveClient()
-const { view, keys, theme, cleanup } = createAgentDriveApp(client, opts)
+let exitApp: (code?: number) => void = (code = 0) => process.exit(code)
+const { view, keys, theme, cleanup } = createAgentDriveApp(client, {
+  ...opts,
+  onExit: (code) => exitApp(code),
+})
 
-runApp({
+const app = runApp({
   view,
   keys,
   theme,
@@ -42,4 +46,9 @@ runApp({
     name: "agentdrive-tui",
     allow: () => true,
   }),
+})
+exitApp = (code = 0) => app.exit(code)
+void app.done().then(async (code) => {
+  await cleanup()
+  process.exit(code)
 })
