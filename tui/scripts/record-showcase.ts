@@ -24,8 +24,8 @@ interface CapturedFrame {
   rows: CapturedCell[][]
 }
 
-const COLS = 124
-const ROWS = 34
+const COLS = 132
+const ROWS = 36
 
 function normalizeColor(c: TestCell["fg"], fallback: string): string {
   if (typeof c === "string" && c.startsWith("#")) return c
@@ -60,23 +60,200 @@ function snapFrame(
   return { scene, caption, subcaption, stillName, rows }
 }
 
-async function waitForMatch(app: ReturnType<typeof createTestApp>, re: RegExp, timeoutMs = 4000): Promise<void> {
+async function waitForMatch(app: ReturnType<typeof createTestApp>, re: RegExp, timeoutMs = 5000): Promise<void> {
   const start = Date.now()
   while (Date.now() - start < timeoutMs) {
     app.settle()
     if (re.test(app.screen().join("\n"))) return
-    await new Promise((r) => setTimeout(r, 25))
+    await new Promise((r) => setTimeout(r, 30))
   }
+  console.warn(`waitForMatch timed out after ${timeoutMs}ms waiting for ${re}`)
 }
 
 const here = dirname(fileURLToPath(import.meta.url))
-const outPath = process.argv[2] ? resolve(process.argv[2]) : resolve(here, "../../.showcase-frames.json")
+const repoRoot = resolve(here, "../..")
+const outPath = process.argv[2] ? resolve(process.argv[2]) : resolve(repoRoot, ".showcase-frames.json")
 const bin = resolveBinaryPath()
 
 const frames: CapturedFrame[] = []
 
-// --- PART 1: Onboarding Studio (White Silk Light-Wave Shader + Live ~/Downloads OAuth Radar) ---
-const onboardDir = mkdtempSync(join(tmpdir(), "agentdrive-rec-onboard-"))
+// --- PART 1: Realistic 9 TB Multi-Account Showcase (Overview, Treemap, Hygiene & Plans, Filter) ---
+const demoDir = mkdtempSync(join(tmpdir(), "agentdrive-9tb-"))
+try {
+  execFileSync(process.execPath, [join(repoRoot, "scripts", "seed-showcase.mjs"), demoDir], {
+    env: { ...process.env, AGENTDRIVE_BIN: bin },
+    encoding: "utf8",
+  })
+
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    AGENTDRIVE_CONFIG_DIR: join(demoDir, "config"),
+    AGENTDRIVE_DATA_DIR: join(demoDir, "data"),
+    AGENTDRIVE_MOCK_DIR: join(demoDir, "mock"),
+  }
+
+  const client = new AgentDriveClient(bin, env)
+  const { view, keys, theme, cleanup } = createAgentDriveApp(client, { tab: "overview" })
+  const app = createTestApp({ columns: COLS, rows: ROWS, mouse: true, view, keys, theme })
+
+  try {
+    // 1A: Tab 1 — Pooled Multi-Account Overview (5.09 TB / 9.00 TB, Health Grade C, Categories, Staleness, Spotlight)
+    await waitForMatch(app, /Drive Health & Agent-Readiness/)
+    await waitForMatch(app, /Storage by Category/)
+    for (let i = 0; i < 28; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "overview",
+          "01 · Pooled Multi-Account Overview",
+          "5.09 TB / 9.00 TB across 3 accounts · Health grade, categories, and staleness",
+          i === 16 ? "screenshot-overview" : undefined,
+        ),
+      )
+    }
+
+    // 1B: Tab 2 — Multi-Level DaisyDisk Storage Treemap (1.42 TB personal Drive!)
+    app.press("2")
+    await waitForMatch(app, /Video_Projects/)
+    for (let i = 0; i < 26; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "treemap",
+          "02 · Multi-Level Storage Treemap",
+          "1.42 TB mapped from local SQLite · Nested folders & exact duplicates in amber",
+          i === 16 ? "screenshot-treemap" : undefined,
+        ),
+      )
+    }
+
+    // Step down onto Backups (contains 92 GB duplicate MacBookPro_M3_2025 (1).dmg!) and then drill into Video_Projects
+    app.focus("treemap-list")
+    app.press("down")
+    app.press("down")
+    app.press("down")
+    for (let i = 0; i < 16; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "treemap-select",
+          "02 · Highlight Duplicates Instantly",
+          "92 GB MacBook backup duplicate & 44 GB video copy flagged without downloading a byte",
+        ),
+      )
+    }
+    // Drill into Video_Projects
+    app.press("up")
+    app.press("up")
+    app.press("up")
+    app.press("enter")
+    await waitForMatch(app, /2026_Launch_Film/)
+    for (let i = 0; i < 22; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "treemap-drill",
+          "02 · Drill Into Any Folder",
+          "Explore 542 GB of 4K ProRes & podcast footage interactively with keyboard or mouse",
+          i === 14 ? "screenshot-treemap-drill" : undefined,
+        ),
+      )
+    }
+
+    // 1C: Tab 3 — Hygiene & Plans (370 GB duplicate waste, 1-click plan compile, apply & rollback!)
+    app.press("3")
+    await waitForMatch(app, /MacBookPro_M3_2025/)
+    for (let i = 0; i < 18; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "hygiene",
+          "03 · Hygiene & Declarative Cleanup Plans",
+          "370 GB wasted in intra-account & cross-account duplicates + clutter & empty folders",
+        ),
+      )
+    }
+
+    // Press 'g' to compile a validated cleanup plan and wait strictly for ✓ VALID!
+    app.press("g")
+    await waitForMatch(app, /✓ VALID/, 8000)
+    for (let i = 0; i < 24; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "hygiene-plan",
+          "03 · Validated Plan & 1-Click Undo",
+          "136 GB duplicate cleanup validated offline · Dry-run, apply, or roll back anytime",
+          i === 14 ? "screenshot-dedupe" : undefined,
+        ),
+      )
+    }
+
+    // Apply ('e') and Rollback ('u') live — wait for exact completion strings!
+    app.press("e")
+    await waitForMatch(app, /Journal saved:/, 8000)
+    for (let i = 0; i < 16; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "hygiene-applied",
+          "03 · Applied With Atomic Rollback Journal",
+          "136 GB moved safely to Trash · Press [u] anytime to restore every file cleanly",
+        ),
+      )
+    }
+    app.press("u")
+    await waitForMatch(app, /Rolled back/, 8000)
+    for (let i = 0; i < 16; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "hygiene-undo",
+          "03 · 1-Click Rollback Complete",
+          "Every trashed duplicate restored cleanly to its exact original Drive location",
+        ),
+      )
+    }
+
+    // 1D: Instant Filter Modal (Ctrl+F) across all 3 accounts (personal, studio-5tb, work)!
+    app.press("1")
+    await waitForMatch(app, /Drive Health & Agent-Readiness/)
+    app.press("ctrl+f")
+    for (const ch of "2026") {
+      app.type(ch)
+      app.advance(66)
+    }
+    await waitForMatch(app, /Acme_2026_Campaign_Masters/, 8000)
+    for (let i = 0; i < 22; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "filter-modal",
+          "04 · Instant Multi-Account Filter (Ctrl+F)",
+          "Search across 9 TB of pooled Google Drives in milliseconds from local SQLite",
+          i === 12 ? "screenshot-filter" : undefined,
+        ),
+      )
+    }
+    app.press("escape")
+  } finally {
+    await cleanup()
+  }
+} finally {
+  rmSync(demoDir, { recursive: true, force: true })
+}
+
+// --- PART 2: Guided Setup Studio (Live White Braille OAuth Radar) ---
+const onboardDir = mkdtempSync(join(tmpdir(), "agentdrive-onboard-"))
 try {
   const cfgDir = join(onboardDir, "config")
   const dataDir = join(onboardDir, "data")
@@ -110,47 +287,30 @@ try {
   const app = createTestApp({ columns: COLS, rows: ROWS, mouse: true, view, keys, theme })
 
   try {
-    // 1A: Animated White Silk Welcome Hero (36 frames @ 15fps = 2.4s)
+    // Welcome white light-wave
+    for (let i = 0; i < 24; i++) {
+      app.advance(66)
+      frames.push(
+        snapFrame(
+          app,
+          "setup-welcome",
+          "05 · Guided Google Drive Setup",
+          "One private OAuth client connects every personal, studio, and work Drive",
+        ),
+      )
+    }
+    // Live ~/Downloads white braille radar
+    app.press("enter")
+    await waitForMatch(app, /client_secret_my_agentdrive\.json/)
     for (let i = 0; i < 36; i++) {
       app.advance(66)
       frames.push(
         snapFrame(
           app,
-          "onboarding-welcome",
-          "01 · Guided Onboarding Studio",
-          "Monochrome light-wave welcome · Private BYO OAuth or instant offline sandbox",
-          i === 18 ? "screenshot-onboarding-welcome" : undefined,
-        ),
-      )
-    }
-
-    // 1B: Live ~/Downloads White Braille Radar (45 frames @ 15fps = 3.0s)
-    app.press("enter")
-    await waitForMatch(app, /client_secret_my_agentdrive\.json/)
-    for (let i = 0; i < 45; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "onboarding-radar",
-          "02 · Live ~/Downloads OAuth Radar",
-          "Auto-detects Desktop App client_secret_*.json · Zero CASA audit, unlimited accounts",
-          i === 20 ? "screenshot-onboarding" : undefined,
-        ),
-      )
-    }
-
-    // 1C: Import JSON -> Spring into Step 3 (Connect Drive & drive.file Isolation) (28 frames)
-    app.press("enter")
-    await waitForMatch(app, /◆ 03 Connect Drive/)
-    for (let i = 0; i < 28; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "onboarding-connect",
-          "03 · Isolated by Default (drive.file)",
-          "Agents access AgentDrive/ only · Personal Drive stays untouched unless opted in",
+          "setup-radar",
+          "05 · Live ~/Downloads OAuth Radar",
+          "Auto-detects Desktop App client_secret_*.json with zero CASA audit",
+          i === 18 ? "screenshot-onboarding" : undefined,
         ),
       )
     }
@@ -161,212 +321,5 @@ try {
   rmSync(onboardDir, { recursive: true, force: true })
 }
 
-// --- PART 2: Full Multi-Account Workspace (Explorer, Treemap, 1-Click Dedupe/Rollback, Mount, Ctrl+K) ---
-const demoDir = mkdtempSync(join(tmpdir(), "agentdrive-rec-demo-"))
-try {
-  execFileSync(bin, ["demo", "seed", demoDir, "--scenario", "hard", "--json"], { encoding: "utf8" })
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    AGENTDRIVE_CONFIG_DIR: join(demoDir, "config"),
-    AGENTDRIVE_DATA_DIR: join(demoDir, "data"),
-    AGENTDRIVE_MOCK_DIR: join(demoDir, "mock"),
-  }
-  const wsDir = join(demoDir, "ws")
-  mkdirSync(wsDir, { recursive: true })
-  execFileSync(bin, ["workspace", "bind", "personal:/Misc/Temp", "--dir", wsDir], { env })
-  execFileSync(bin, ["workspace", "pull", "--dir", wsDir, "--no-refresh"], { env })
-  writeFileSync(
-    join(wsDir, "final_v2_FINAL_draft.md"),
-    "# Paper Abstract: Nested Policy Control\nImproved tail latency by 3.2x on Apple Silicon.\n",
-  )
-
-  const client = new AgentDriveClient(bin, env)
-  const { view, keys, theme, cleanup } = createAgentDriveApp(client, { workspaceDir: wsDir })
-  const app = createTestApp({ columns: COLS, rows: ROWS, mouse: true, view, keys, theme })
-
-  try {
-    // 2A: Tab 1 — Multi-Account Explorer with live Google Doc Markdown preview (36 frames)
-    await new Promise((r) => setTimeout(r, 180))
-    app.settle()
-    app.focus("files")
-    for (let i = 0; i < 12; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "explorer",
-          "04 · Instant SQLite Multi-Account Explorer",
-          "Zero-API local directory tree · Live Google Doc Markdown preview · 5 TB quota meter",
-        ),
-      )
-    }
-    // Step down onto notes.md for a rich Markdown preview!
-    for (let k = 0; k < 8; k++) app.press("down")
-    await new Promise((r) => setTimeout(r, 200))
-    app.settle()
-    for (let i = 0; i < 24; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "explorer",
-          "04 · Instant SQLite Multi-Account Explorer",
-          "Zero-API local directory tree · Live Google Doc Markdown preview · 5 TB quota meter",
-          i === 12 ? "screenshot-explorer" : undefined,
-        ),
-      )
-    }
-
-    // 2B: Tab 2 — DaisyDisk Storage Treemap (40 frames)
-    app.press("2")
-    for (let i = 0; i < 18; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "treemap",
-          "05 · DaisyDisk-Style Storage Treemap",
-          "Squarified size map over instant SQLite · Exact MD5 duplicates flagged in amber",
-        ),
-      )
-    }
-    app.focus("treemap-list")
-    app.press("down")
-    for (let i = 0; i < 22; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "treemap",
-          "05 · DaisyDisk-Style Storage Treemap",
-          "Inspect 420 MB video duplicates without downloading a single byte",
-          i === 10 ? "screenshot-treemap" : undefined,
-        ),
-      )
-    }
-
-    // 2C: Tab 3 — 1-Click Dedupe Plan Compile, Apply & Atomic Rollback (54 frames)
-    app.press("3")
-    for (let i = 0; i < 14; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "dedupe",
-          "06 · Declarative Dedupe & Atomic Rollback",
-          "Instant audit detects 3 exact MD5 duplicates (420 MB wasted) + empty folders",
-        ),
-      )
-    }
-    app.press("g")
-    for (let i = 0; i < 16; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "dedupe",
-          "06 · Strict Validated Cleanup Plan",
-          "DisallowUnknownFields schema · Dry-run preview · Trash-only deletes",
-          i === 8 ? "screenshot-dedupe" : undefined,
-        ),
-      )
-    }
-    app.press("e")
-    await waitForMatch(app, /Journal saved:/)
-    for (let i = 0; i < 14; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "dedupe",
-          "06 · Applied + Rollback Journal Saved",
-          "420 MB reclaimed · Exact Dups: 0 · Press [u] anytime for 1-click undo",
-        ),
-      )
-    }
-    app.press("u")
-    await waitForMatch(app, /Rolled back/)
-    for (let i = 0; i < 12; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "dedupe",
-          "06 · 1-Click Atomic Rollback Complete",
-          "Every file restored cleanly to its exact original Drive location",
-        ),
-      )
-    }
-
-    // 2D: Tab 4 — Native macOS File Provider + WebDAV Mount & Live Workspace Diff (32 frames)
-    app.press("4")
-    for (let i = 0; i < 14; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "mount",
-          "07 · Kext-Free Mount & Git-Like Workspace Diff",
-          "Inspect unified local diffs before pushing · Toggle Native macOS File Provider (--native)",
-        ),
-      )
-    }
-    app.press("N")
-    for (let i = 0; i < 18; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "mount",
-          "07 · Native macOS File Provider (--native)",
-          "Mounts directly in Finder Locations (~/Library/CloudStorage) · Zero kernel extensions",
-          i === 10 ? "screenshot-mount" : undefined,
-        ),
-      )
-    }
-
-    // 2E: Fuzzy Ctrl+K Command Palette (24 frames)
-    app.press("ctrl+k")
-    for (let i = 0; i < 6; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "palette",
-          "08 · Fuzzy Command Palette (Ctrl+K)",
-          "Every file action, sync, mount backend, and MCP config one shortcut away",
-        ),
-      )
-    }
-    for (const ch of "dedupe") {
-      app.type(ch)
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "palette",
-          "08 · Fuzzy Command Palette (Ctrl+K)",
-          "Instant fuzzy match highlighting across all commands",
-        ),
-      )
-    }
-    for (let i = 0; i < 14; i++) {
-      app.advance(66)
-      frames.push(
-        snapFrame(
-          app,
-          "palette",
-          "08 · Fuzzy Command Palette (Ctrl+K)",
-          "Instant fuzzy match highlighting across all commands",
-        ),
-      )
-    }
-  } finally {
-    await cleanup()
-  }
-} finally {
-  rmSync(demoDir, { recursive: true, force: true })
-}
-
 writeFileSync(outPath, JSON.stringify({ cols: COLS, rows: ROWS, fps: 15, frames }), "utf8")
-console.log(`Captured ${frames.length} real TUI frames -> ${outPath}`)
+console.log(`Captured ${frames.length} real 4-tab TUI showcase frames -> ${outPath}`)

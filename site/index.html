@@ -18,7 +18,7 @@
   <meta property="og:image" content="https://cheese-zj.github.io/agentdrive/assets/og-card.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="agentdrive terminal interface showing Google Drive explorer and storage treemap">
+  <meta property="og:image:alt" content="agentdrive terminal interface showing pooled 9 TB Google Drive overview and storage treemap">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
@@ -138,12 +138,12 @@
               type="button"
               class="showcase-tab is-active"
               role="tab"
-              id="tab-explorer"
+              id="tab-overview"
               aria-selected="true"
-              aria-controls="panel-explorer"
-              data-showcase="explorer"
+              aria-controls="panel-overview"
+              data-showcase="overview"
             >
-              Explorer
+              Overview
             </button>
             <button
               type="button"
@@ -165,7 +165,7 @@
               aria-controls="panel-dedupe"
               data-showcase="dedupe"
             >
-              Dedupe
+              Hygiene
             </button>
             <button
               type="button"
@@ -192,11 +192,11 @@
           </div>
 
           <div class="showcase-stage">
-            <div class="showcase-panel is-active" role="tabpanel" id="panel-explorer" aria-labelledby="tab-explorer">
+            <div class="showcase-panel is-active" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
               <div class="media-frame">
                 <img
-                  src="assets/screenshot-explorer.png"
-                  alt="agentdrive terminal browser showing multiple Google Drive accounts and live Markdown preview"
+                  src="assets/screenshot-overview.png"
+                  alt="agentdrive pooled overview showing 5.09 TB used across 3 Google Drive accounts, health grade, categories, and staleness"
                   width="1440"
                   height="810"
                 >
@@ -205,7 +205,7 @@
                 </div>
               </div>
               <p class="showcase-caption">
-                Browse multiple Google Drive accounts locally with live Google Doc and CSV previews.
+                Pooled health grade, storage categories, and file staleness across multiple Google Drive accounts.
               </p>
             </div>
 
@@ -213,7 +213,7 @@
               <div class="media-frame">
                 <img
                   src="assets/screenshot-treemap.png"
-                  alt="agentdrive storage treemap highlighting large videos and duplicates"
+                  alt="agentdrive multi-level storage treemap highlighting large media folders and exact duplicates"
                   width="1440"
                   height="810"
                   loading="lazy"
@@ -223,7 +223,7 @@
                 </div>
               </div>
               <p class="showcase-caption">
-                Spot large files and exact duplicates visually without downloading anything.
+                Spot gigabytes of large media and exact duplicates across nested folders without downloading a byte.
               </p>
             </div>
 
@@ -231,7 +231,7 @@
               <div class="media-frame">
                 <img
                   src="assets/screenshot-dedupe.png"
-                  alt="agentdrive duplicate cleanup review and 1-click rollback studio"
+                  alt="agentdrive hygiene studio showing intra-account and cross-account duplicates with validated cleanup plan"
                   width="1440"
                   height="810"
                   loading="lazy"
@@ -241,7 +241,7 @@
                 </div>
               </div>
               <p class="showcase-caption">
-                Review duplicates, dry-run a cleanup plan, and undo every change in one click.
+                Review intra-account and cross-account duplicates, validate cleanup plans, and undo in one click.
               </p>
             </div>
 
@@ -272,7 +272,7 @@
                   loop
                   playsinline
                   preload="none"
-                  poster="assets/screenshot-explorer.png"
+                  poster="assets/screenshot-overview.png"
                 >
                   <source src="assets/showcase.mp4" type="video/mp4">
                 </video>
@@ -281,7 +281,7 @@
                 </div>
               </div>
               <p class="showcase-caption">
-                24-second walkthrough: setup, local search, storage treemap, deduplication, and undo.
+                21-second walkthrough: pooled overview, storage treemap, cleanup with undo, search, and setup.
               </p>
             </div>
           </div>
