@@ -5,10 +5,10 @@
 [![MCP: 18 tools](https://img.shields.io/badge/MCP-18%20tools-2563EB?style=flat-square)](docs/MCP_COMPARISON.md#complete-agentdrive-mcp-tool-surface-18-tools-over-stdio)
 [![Website](https://img.shields.io/badge/Website-agentdrive-111111?style=flat-square)](https://cheese-zj.github.io/agentdrive/)
 
-A local-first replacement for the archived official `@modelcontextprotocol/server-gdrive`, shipping an 18-tool Google Drive MCP server, JSON CLI, 6-tab Vercel Labs terminal UI, and kext-free macOS Finder mounter in one repository. Put bundled 2 TB–30 TB Google Drive storage (Google AI / Gemini / Google One plans) to work with Claude Code, Codex, Cursor, Antigravity, and Gemini CLI without search storms, kernel extensions, or risking personal files.
+A local-first replacement for the archived official `@modelcontextprotocol/server-gdrive`, shipping an 18-tool Google Drive MCP server, JSON CLI, 6-tab terminal UI, and zero-kext macOS and Linux mounts in one repository. Put bundled 2 TB–30 TB Google Drive storage (Google AI / Gemini / Google One plans) to work with Claude Code, Codex, Cursor, Antigravity, and Gemini CLI without search storms, kernel extensions, or risking personal files.
 
 <p align="center">
-  <img src="assets/tui-showcase.gif" alt="agentdrive interactive Vercel Labs TUI: guided Google Drive onboarding with live OAuth Downloads radar, Explorer, DaisyDisk storage treemap, 1-click dedupe with rollback, and fuzzy Ctrl+K palette" width="900">
+  <img src="assets/tui-showcase.gif" alt="agentdrive interactive terminal UI: guided Google Drive onboarding with live OAuth Downloads radar, Explorer, storage treemap, 1-click dedupe with rollback, and fuzzy Ctrl+K palette" width="900">
 </p>
 
 <p align="center">
@@ -28,8 +28,8 @@ A local-first replacement for the archived official `@modelcontextprotocol/serve
 | **Rollback safety** | Strict `plan.json` dry-run, atomic rollback journal, trash-only deletes | None | None | Manual `mv`/`rm` loops, no atomic undo |
 | **Multi-account 2–30 TB pooling** | Named profiles (`personal`, `gemini-2tb`, `work`) under one OAuth client | Single account | Single account per config | Separate mount per account or remote |
 | **Git-like workspace (`pull`/`diff`/`push`)** | Yes (`--max-size` guard, offline diff, MD5 conflict check) | No | Single-file download / create | Direct POSIX I/O, no diff or conflict guard |
-| **macOS Finder mount** | Native File Provider (`--native`) + kext-free WebDAV (read-only default) | None | None | FUSE / VFS / CloudStorage mount |
-| **Interactive TUI + Onboarding** | 6-tab Vercel Labs TUI, DaisyDisk treemap, live `~/Downloads` OAuth radar | None | None | None |
+| **Desktop mounts** | macOS File Provider (`--native`) + macOS/Linux WebDAV (read-only default) | None | None | FUSE / VFS / CloudStorage mount |
+| **Terminal UI & onboarding** | 6-tab terminal UI, storage treemap, live `~/Downloads` OAuth scan | None | None | None |
 
 See [docs/MCP_COMPARISON.md](docs/MCP_COMPARISON.md) for the full technical comparison, migration notes, and all 18 MCP tool definitions.
 
@@ -38,10 +38,13 @@ See [docs/MCP_COMPARISON.md](docs/MCP_COMPARISON.md) for the full technical comp
 ### 1. Install
 
 ```bash
-# Install the standalone Go binary (CLI + 18-tool stdio MCP server)
+# Install prebuilt static binary (macOS & Linux, arm64 & amd64)
+curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
+
+# Or build from source with Go 1.26+
 go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest
 
-# Or clone and build with the optional interactive Vercel Labs TUI (requires Node 24+)
+# Or clone to include the optional interactive terminal UI (requires Node 24+)
 git clone https://github.com/cheese-zj/agentdrive.git
 cd agentdrive
 make build
@@ -129,13 +132,13 @@ You can also run `agentdrive tui` directly and press `d` on the Welcome screen t
   - *Audit & Reorganise:* `drive_audit`, `drive_plan_validate`, `drive_plan_apply`, `drive_plan_rollback`
 - **Isolated by Default (`drive.file`):** Default `agent-disk` mode confines agents to an app-created `AgentDrive/` folder so personal files remain invisible. Opt-in `readonly` (`drive.readonly`) and `full` (`drive`) modes reuse the exact same OAuth client.
 - **Local SQLite Metadata Index (Zero CGo):** Uses pure-Go `modernc.org/sqlite` (WAL mode) kept current via Google Drive's incremental Changes API. `tree`, `ls`, `stat`, `audit`, and offline filename search run locally in milliseconds with zero blob downloads.
-- **Interactive 6-Tab Vercel Labs TUI (`agentdrive tui`):** Built on Vercel Labs `tui` (`0.4.1`) with a fuzzy `Ctrl+K` command palette across six tabs:
+- **Interactive 6-Tab Terminal UI (`agentdrive tui`):** Built-in terminal workspace with a fuzzy `Ctrl+K` command palette across six tabs:
   1. `Explorer`: multi-account browser with live Google Doc Markdown preview, upload, download, mkdir, rename, move, and trash.
-  2. `Treemap`: DaisyDisk-style visual storage map built directly from SQLite metadata.
+  2. `Treemap`: visual storage treemap computed directly from SQLite metadata.
   3. `Dedupe & Plan`: 1-click duplicate and empty-folder cleanup compiler, dry-run preview, apply, and rollback studio.
-  4. `Mount & Sync`: mount and workspace control centre to start and stop native File Provider or WebDAV mounts and inspect workspace diffs and pushes.
+  4. `Mount & Sync`: mount and workspace control centre to start and stop macOS File Provider or macOS/Linux WebDAV mounts and inspect workspace diffs and pushes.
   5. `Search`: instant multi-account SQLite filename search and server-side full-text search with direct jump.
-  6. `Setup`: guided onboarding studio with a white light-wave shader, live `~/Downloads` OAuth JSON radar (`auth scan`), browser login, and copyable MCP configs.
+  6. `Setup`: guided onboarding studio with a live `~/Downloads` OAuth JSON scanner (`auth scan`), browser login, and copyable MCP configs.
 
 | Guided Setup Studio & OAuth Radar | Explorer & Live Google Doc Preview |
 |---|---|
@@ -145,9 +148,9 @@ You can also run `agentdrive tui` directly and press `d` on the Welcome screen t
 
 - **Declarative Drive Organiser + Atomic Rollback (`audit` + `plan`):** Compiles `mkdir`, `move`, `trash_duplicate`, and `trash_empty_folder` actions into `plan.json`. Enforces strict JSON decoding (`DisallowUnknownFields`), offline validation (`plan validate`), `--dry-run` simulation, and atomic rollback journals (`plan rollback`).
 - **Git-Like Local Workspaces (`workspace bind / pull / status / diff / push`):** Materialise selected remote folders locally so agents and developers can run `python`, `duckdb`, `rg`, or `ffmpeg` on real files. Enforces `--max-size` caps (250 MB default), offline unified diffs, MD5/modified-time conflict checks before push, default `.agentdriveignore` exclusions, and trash-only deletes.
-- **Two Kext-Free macOS Finder Mounts (`agentdrive mount`):** Read-only by default (pass `--read-write` explicitly; deletes stay trash-only):
+- **Zero-Kext macOS & Linux Mounts (`agentdrive mount`):** Read-only by default (pass `--read-write` explicitly; deletes stay trash-only):
   - *Native macOS File Provider (`--native`):* Compiles and ad-hoc signs an embedded Swift extension (`~/Applications/AgentDrive.app`) that registers each account under Finder Locations (`~/Library/CloudStorage`) backed by an authenticated localhost HTTP bridge.
-  - *Loopback WebDAV (`--mount-point`):* Serves all accounts over `127.0.0.1` with SQLite-backed `PROPFIND`/`HEAD`, a 3-tier RAM and persistent disk cache (default 2 GB), 4 MB aligned byte-range streaming with read-ahead prefetching, automatic Docs/Sheets/Slides export (`.md`/`.csv`/`.txt`), Spotlight `.metadata_never_index` and AppleDouble (`._*`) junk filtering, and a 429 download-storm guard (`--storm-limit` / `--block-storms`).
+  - *Loopback WebDAV on macOS & Linux (`--mount-point`):* Serves all accounts over `127.0.0.1` with SQLite-backed `PROPFIND`/`HEAD`, a RAM and persistent disk cache (default 2 GB), 4 MB aligned byte-range streaming with read-ahead prefetching, automatic Docs/Sheets/Slides export (`.md`/`.csv`/`.txt`), Spotlight/AppleDouble junk filtering, and a download-storm guard (`--storm-limit` / `--block-storms`). On macOS it mounts via `mount_webdav`; on Linux it detects `gio mount dav://...` (user-space GVfs) or `mount.davfs` and cleans up on `Ctrl+C`.
 
 ## Architecture Overview
 
@@ -155,7 +158,7 @@ You can also run `agentdrive tui` directly and press `d` on the Welcome screen t
 flowchart LR
   subgraph Callers["AI Agents & Humans"]
     Agents["AI Agents (Claude Code / Cursor / Codex / Antigravity / Gemini CLI)"]
-    Humans["Humans (CLI / 6-Tab Vercel Labs TUI / macOS Finder)"]
+    Humans["Humans (CLI / 6-Tab TUI / Finder & Linux)"]
   end
 
   subgraph Interfaces["agentdrive Interfaces"]
@@ -219,8 +222,9 @@ Read the full methodology and all 12 metrics in [demos/meta-organizer/EVALUATION
 ## Honest Trade-Offs
 
 - **One-time BYO OAuth setup (~2 minutes):** You create one private Google Cloud Desktop App OAuth client (guided by `agentdrive tui --setup` or `agentdrive auth setup` with live `~/Downloads` detection). Once imported, that single client authenticates every Google account you connect, with no third-party token broker, CASA audit, or shared API quota.
-- **Optional TUI requires Node 24+:** `agentdrive tui` runs on Vercel Labs `tui` (`0.4.1`) and requires Node 24+. The Go CLI and 18-tool stdio MCP server are completely standalone with no Node or CGo dependency.
-- **Native File Provider is macOS-only:** `agentdrive mount --native` compiles an embedded Swift extension locally using Xcode Command Line Tools (`swiftc`) into `~/Applications/AgentDrive.app`. On Linux and Windows, use the loopback WebDAV server, CLI, or MCP server.
+- **Optional TUI requires Node 24+:** `agentdrive tui` runs on the `tui` (`0.4.1`) package and requires Node 24+. The Go CLI and 18-tool stdio MCP server are standalone with no Node or CGo dependency.
+- **Native File Provider is macOS-only:** `agentdrive mount --native` compiles an embedded Swift extension locally using Xcode Command Line Tools (`swiftc`) into `~/Applications/AgentDrive.app`. On Linux, use `agentdrive mount` (GVfs `gio mount`, `mount.davfs`, or loopback WebDAV), CLI, or MCP server.
+- **Headless Linux OAuth:** When `DISPLAY` and `WAYLAND_DISPLAY` are unset (SSH/containers), `agentdrive auth login` prints the Google sign-in URL plus an `ssh -L` port-forwarding command instead of attempting to open a local browser.
 - **Metadata-only SQLite index and read-only Workspace exports:** SQLite stores paths, sizes, MD5 hashes, MIME types, and timestamps rather than full file bodies; full-text search delegates to Google Drive's server-side search API. Native Google Docs, Sheets, and Slides export read-only to Markdown, CSV, and plain text.
 
 ## Documentation & Skills

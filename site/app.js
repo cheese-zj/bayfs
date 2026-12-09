@@ -12,8 +12,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     1. Monochrome White Light-Wave Canvas Shader (Hero Backdrop)
-     Inspired by Vercel Labs TUI monochrome interference shaders.
+     1. Monochrome Light-Wave Canvas Backdrop
      ------------------------------------------------------------------------ */
   function initHeroWave() {
     const canvas = document.getElementById("hero-wave");
@@ -59,7 +58,6 @@
         ctx.beginPath();
         for (let x = 0; x <= width + xStep; x += xStep) {
           const u = x / width;
-          // Interference field: three superposed monochrome harmonics
           const wave1 = Math.sin(u * 5.2 + t + phase) * (16 + envelope * 22);
           const wave2 = Math.cos(u * 9.6 - t * 0.72 + phase * 1.35) * (7 + envelope * 11);
           const wave3 = Math.sin((u * 3.1 + norm * 2.4) * Math.PI - t * 0.45) * 9;
@@ -78,7 +76,6 @@
         ctx.stroke();
       }
 
-      // Fine horizontal scan hairlines for subtle terminal cadence
       ctx.fillStyle = "rgba(255, 255, 255, 0.018)";
       for (let y = 24; y < height; y += 36) {
         ctx.fillRect(0, y, width, 1);
@@ -98,7 +95,6 @@
         rafId = null;
         return;
       }
-      // Cap at ~30fps for calm motion and minimal CPU overhead
       if (now - lastRender >= 32) {
         lastRender = now;
         drawFrame((now - startTime) / 1000);
@@ -191,7 +187,6 @@
   function initShowcaseTabs() {
     const tabs = Array.from(document.querySelectorAll(".showcase-tab"));
     const panels = Array.from(document.querySelectorAll(".showcase-panel"));
-    const titleEl = document.getElementById("showcase-title");
     const videoEl = document.getElementById("showcase-video");
 
     if (!tabs.length) return;
@@ -213,10 +208,6 @@
         panel.hidden = !active;
       });
 
-      if (titleEl && selectedTab.dataset.title) {
-        titleEl.textContent = selectedTab.dataset.title;
-      }
-
       if (videoEl && key !== "reel" && !videoEl.paused) {
         videoEl.pause();
       }
@@ -227,7 +218,6 @@
     });
     bindTabKeyboard(tabs, activateTab);
 
-    // Graceful fallback if screenshot or video assets are not rendered yet
     const mediaImages = document.querySelectorAll(".media-frame img");
     mediaImages.forEach((img) => {
       const markBroken = () => {
@@ -260,7 +250,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     4. MCP & Quickstart Config Switcher
+     4. Quickstart Config Switcher
      ------------------------------------------------------------------------ */
   function initConfigSwitcher() {
     const tabs = Array.from(document.querySelectorAll(".config-tab"));
@@ -365,39 +355,8 @@
     });
   }
 
-  /* ------------------------------------------------------------------------
-     6. 18 MCP Tools Category Filter
-     ------------------------------------------------------------------------ */
-  function initToolFilter() {
-    const pills = Array.from(document.querySelectorAll(".filter-pill"));
-    const cards = Array.from(document.querySelectorAll("#tool-grid .tool-card"));
-    if (!pills.length || !cards.length) return;
-
-    function applyFilter(category) {
-      let shown = 0;
-      cards.forEach((card) => {
-        const matches = category === "all" || card.dataset.category === category;
-        card.hidden = !matches;
-        if (matches) shown += 1;
-      });
-      pills.forEach((pill) => {
-        const active = pill.dataset.filter === category;
-        pill.classList.toggle("is-active", active);
-        pill.setAttribute("aria-pressed", String(active));
-      });
-      announce(`Showing ${shown} MCP tools.`);
-    }
-
-    pills.forEach((pill) => {
-      pill.addEventListener("click", () => {
-        applyFilter(pill.dataset.filter || "all");
-      });
-    });
-  }
-
   initHeroWave();
   initShowcaseTabs();
   initConfigSwitcher();
   initCopyButtons();
-  initToolFilter();
 })();

@@ -1,21 +1,20 @@
 /* ==========================================================================
-   agentdrive — Obsidian Technical Showcase
-   Design system: Vercel / Linear / Ghostty / Stripe Press inspired
+   agentdrive — Technical Landing Styles
    ========================================================================== */
 
 :root {
   --bg: #050505;
   --bg-elevated: #0c0c0c;
-  --bg-surface: #121212;
-  --bg-surface-hover: #171717;
-  --bg-highlight: #0d1216;
+  --bg-surface: #131313;
+  --bg-surface-hover: #1a1a1a;
+  --bg-highlight: #0d1318;
 
-  --border: #222222;
-  --border-strong: #343434;
+  --border: #242424;
+  --border-strong: #383838;
 
   --text-primary: #ffffff;
-  --text-secondary: #a3a3a3;
-  --text-muted: #666666;
+  --text-secondary: #b5b5b5;
+  --text-muted: #8f8f8f;
 
   --accent-blue: #52a8ff;
   --accent-green: #3ecf8e;
@@ -62,6 +61,10 @@ body {
   overflow-x: clip;
 }
 
+main {
+  min-width: 0;
+}
+
 img,
 video,
 canvas,
@@ -95,19 +98,21 @@ button {
 code {
   font-family: var(--font-mono);
   font-size: 0.875em;
-  color: #e5e5e5;
+  color: #e8e8e8;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: 3px;
   padding: 0.08em 0.36em;
+  overflow-wrap: anywhere;
 }
 
 pre code {
   background: transparent;
   border: 0;
   padding: 0;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   color: #ededed;
+  overflow-wrap: normal;
 }
 
 .sr-only {
@@ -142,6 +147,7 @@ pre code {
 .container {
   width: 100%;
   max-width: var(--container-max);
+  min-width: 0;
   margin-inline: auto;
   padding-inline: 1.5rem;
 }
@@ -154,7 +160,7 @@ pre code {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: rgba(5, 5, 5, 0.86);
+  background: rgba(5, 5, 5, 0.88);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
@@ -198,7 +204,7 @@ pre code {
 
 .nav a {
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.9rem;
   font-weight: 400;
   text-decoration: none;
 }
@@ -212,12 +218,12 @@ pre code {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.38rem 0.75rem;
+  padding: 0.4rem 0.78rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-elevated);
   color: var(--text-primary);
-  font-size: 0.8125rem;
+  font-size: 0.84rem;
   font-weight: 500;
   text-decoration: none;
   flex-shrink: 0;
@@ -235,7 +241,7 @@ pre code {
 
 .hero {
   position: relative;
-  padding: 4.5rem 0 4.5rem;
+  padding: 3.75rem 0 3.75rem;
   border-bottom: 1px solid var(--border);
   overflow: hidden;
 }
@@ -243,11 +249,11 @@ pre code {
 .hero-canvas-wrap {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 580px;
+  height: 540px;
   pointer-events: none;
   z-index: 0;
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.6) 65%, rgba(0, 0, 0, 0) 100%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.6) 65%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 65%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 65%, rgba(0, 0, 0, 0) 100%);
 }
 
 #hero-wave {
@@ -259,48 +265,27 @@ pre code {
 .hero-inner {
   position: relative;
   z-index: 1;
+  min-width: 0;
 }
 
 .hero-copy {
-  max-width: 780px;
-}
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  margin: 0 0 1.25rem;
-  padding: 0.3rem 0.65rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: rgba(12, 12, 12, 0.85);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-secondary);
-}
-
-.eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 1px;
-  background: var(--accent-green);
+  max-width: 820px;
+  min-width: 0;
 }
 
 .hero h1 {
-  margin: 0 0 1.25rem;
-  font-size: clamp(2.15rem, 4.6vw, 3.6rem);
+  margin: 0 0 1.15rem;
+  font-size: clamp(2rem, 4.4vw, 3.35rem);
   font-weight: 600;
-  line-height: 1.07;
-  letter-spacing: -0.036em;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
   color: var(--text-primary);
   text-wrap: balance;
 }
 
 .hero-lead {
-  margin: 0 0 2rem;
-  max-width: 66ch;
+  margin: 0 0 1.75rem;
+  max-width: 64ch;
   font-size: 1.05rem;
   line-height: 1.62;
   color: var(--text-secondary);
@@ -309,16 +294,19 @@ pre code {
 .hero-actions {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-  margin-bottom: 1.75rem;
+  gap: 0.75rem;
+  margin-bottom: 1.6rem;
+  min-width: 0;
 }
 
 .install-bar {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  max-width: 640px;
-  padding: 0.5rem 0.5rem 0.5rem 0.9rem;
+  width: 100%;
+  max-width: 660px;
+  min-width: 0;
+  padding: 0.52rem 0.52rem 0.52rem 0.9rem;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
@@ -326,7 +314,7 @@ pre code {
 
 .install-prompt {
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-muted);
   user-select: none;
   flex-shrink: 0;
@@ -340,7 +328,7 @@ pre code {
   background: transparent;
   border: 0;
   padding: 0;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   color: var(--text-primary);
   scrollbar-width: none;
 }
@@ -349,18 +337,35 @@ pre code {
   display: none;
 }
 
+.install-alt {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+  max-width: 100%;
+}
+
+.install-alt code {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  overflow-wrap: break-word;
+}
+
 .copy-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  padding: 0.4rem 0.72rem;
+  padding: 0.42rem 0.78rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   flex-shrink: 0;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
@@ -368,7 +373,7 @@ pre code {
 
 .copy-btn:hover {
   background: var(--bg-surface-hover);
-  border-color: #4a4a4a;
+  border-color: #4f4f4f;
 }
 
 .copy-btn.is-copied {
@@ -381,15 +386,16 @@ pre code {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+  margin-top: 0.2rem;
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.58rem 1.05rem;
+  padding: 0.6rem 1.1rem;
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: 0.9rem;
   font-weight: 500;
   text-decoration: none;
   border: 1px solid transparent;
@@ -419,18 +425,18 @@ pre code {
 
 .btn-ghost:hover {
   background: var(--bg-surface);
-  border-color: #4a4a4a;
+  border-color: #4f4f4f;
 }
 
 .hero-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem 1.75rem;
+  gap: 0.6rem 1.4rem;
   list-style: none;
-  margin: 0 0 2.75rem;
-  padding: 1.15rem 0 0;
+  margin: 0 0 2.1rem;
+  padding: 1.05rem 0 0;
   border-top: 1px solid var(--border);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   color: var(--text-secondary);
 }
 
@@ -442,14 +448,14 @@ pre code {
 
 .fact-num {
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
 /* ==========================================================================
-   Hero Terminal Media Showcase
+   Hero Terminal Showcase
    ========================================================================== */
 
 .showcase-shell {
@@ -458,46 +464,7 @@ pre code {
   background: var(--bg-elevated);
   overflow: hidden;
   scroll-margin-top: 76px;
-}
-
-.terminal-chrome {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.68rem 1rem;
-  background: #090909;
-  border-bottom: 1px solid var(--border);
-}
-
-.terminal-dots {
-  display: flex;
-  align-items: center;
-  gap: 0.42rem;
-}
-
-.terminal-dots span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 1px solid #383838;
-  background: #141414;
-}
-
-.terminal-title {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.terminal-meta {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  white-space: nowrap;
+  min-width: 0;
 }
 
 .showcase-tabs {
@@ -521,7 +488,7 @@ pre code {
   border: 0;
   border-right: 1px solid var(--border);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.825rem;
   font-weight: 500;
   color: var(--text-secondary);
   white-space: nowrap;
@@ -584,16 +551,14 @@ pre code {
   padding: 2rem;
   text-align: center;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.9rem;
   max-width: 520px;
 }
 
 .media-fallback-title {
   margin: 0 0 0.5rem;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 0.85rem;
   color: var(--text-primary);
 }
 
@@ -604,15 +569,16 @@ pre code {
 
 .showcase-caption {
   margin: 0;
-  padding: 0.85rem 1.1rem;
+  padding: 0.9rem 1.15rem;
   border-top: 1px solid var(--border);
   background: var(--bg-elevated);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
 /* ==========================================================================
-   TUI + macOS Mount Surface Grid
+   Primary Surfaces Grid
    ========================================================================== */
 
 .surface-grid {
@@ -629,27 +595,21 @@ pre code {
 .surface-card {
   padding: 1.5rem;
   background: var(--bg-elevated);
+  min-width: 0;
 }
 
 .surface-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.85rem;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.65rem;
 }
 
-.mono-tag {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-}
-
-.surface-card h3 {
-  margin: 0 0 0.55rem;
-  font-size: 1.05rem;
+.surface-header h3 {
+  margin: 0;
+  font-size: 1.0625rem;
   font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--text-primary);
@@ -657,7 +617,7 @@ pre code {
 
 .surface-card p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   line-height: 1.6;
   color: var(--text-secondary);
 }
@@ -667,50 +627,29 @@ pre code {
    ========================================================================== */
 
 .section {
-  padding: 4.5rem 0;
+  padding: 3.75rem 0;
   border-bottom: 1px solid var(--border);
   scroll-margin-top: 56px;
 }
 
 .section-head {
-  margin-bottom: 2rem;
-  max-width: 720px;
-}
-
-.section-head-row {
-  max-width: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-.section-head-row > div:first-child {
-  max-width: 580px;
-}
-
-.section-index {
-  margin: 0 0 0.6rem;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
+  margin-bottom: 1.75rem;
+  max-width: 680px;
+  min-width: 0;
 }
 
 .section h2 {
-  margin: 0 0 0.75rem;
-  font-size: clamp(1.55rem, 2.8vw, 2.15rem);
+  margin: 0 0 0.65rem;
+  font-size: clamp(1.5rem, 2.7vw, 2.05rem);
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.16;
   letter-spacing: -0.028em;
   color: var(--text-primary);
 }
 
 .section-desc {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.975rem;
   line-height: 1.6;
   color: var(--text-secondary);
 }
@@ -725,20 +664,21 @@ pre code {
   background: var(--bg-elevated);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 
 .matrix {
   width: 100%;
-  min-width: 820px;
+  min-width: 780px;
   border-collapse: collapse;
   text-align: left;
-  font-size: 0.865rem;
-  line-height: 1.5;
+  font-size: 0.9rem;
+  line-height: 1.48;
 }
 
 .matrix th,
 .matrix td {
-  padding: 0.95rem 1rem;
+  padding: 0.9rem 1rem;
   border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
   vertical-align: top;
@@ -756,31 +696,34 @@ pre code {
 
 .matrix thead th {
   background: #090909;
-  padding-top: 1.05rem;
-  padding-bottom: 1.05rem;
+  padding-top: 0.95rem;
+  padding-bottom: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-primary);
 }
 
+.matrix thead th code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+}
+
 .matrix .col-feature {
-  width: 16%;
+  width: 17%;
   min-width: 145px;
 }
 
 .matrix thead th:nth-child(2) {
-  width: 26%;
+  width: 24%;
 }
 
 .matrix thead th:nth-child(3),
 .matrix thead th:nth-child(4),
 .matrix thead th:nth-child(5) {
-  width: 19.33%;
-}
-
-.matrix td code,
-.matrix tbody th code,
-.surface-card code {
-  white-space: nowrap;
+  width: 19.66%;
 }
 
 .matrix tbody th {
@@ -795,7 +738,8 @@ pre code {
 
 .matrix .col-highlight {
   background: var(--bg-highlight);
-  color: #e6eef5;
+  color: #edf4fa;
+  font-weight: 500;
 }
 
 .matrix thead .col-highlight {
@@ -803,69 +747,12 @@ pre code {
   box-shadow: inset 0 2px 0 var(--accent-blue);
 }
 
-.th-title {
-  display: block;
-  margin-bottom: 0.4rem;
-  font-size: 0.875rem;
-  line-height: 1.3;
-}
-
-.th-title code {
-  font-size: 0.78rem;
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: var(--text-primary);
-}
-
-.status-pill {
-  display: inline-block;
-  padding: 0.14rem 0.45rem;
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: 0.69rem;
-  font-weight: 500;
-  border: 1px solid var(--border);
-}
-
-.status-pill code {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  font-size: inherit;
-}
-
-.status-good {
-  color: var(--accent-green);
-  border-color: rgba(62, 207, 142, 0.35);
-  background: rgba(62, 207, 142, 0.08);
-}
-
-.status-bad {
-  color: var(--accent-red);
-  border-color: rgba(255, 97, 102, 0.35);
-  background: rgba(255, 97, 102, 0.08);
-}
-
-.status-warn {
-  color: var(--accent-amber);
-  border-color: rgba(255, 178, 36, 0.35);
-  background: rgba(255, 178, 36, 0.08);
-}
-
-.status-neutral {
-  color: var(--text-secondary);
-  border-color: var(--border-strong);
-  background: var(--bg-surface);
-}
-
 .cell-mark {
   display: inline-block;
-  width: 1.1rem;
+  width: 1.15rem;
   font-family: var(--font-mono);
   font-weight: 600;
-  margin-right: 0.2rem;
+  margin-right: 0.25rem;
 }
 
 .mark-good {
@@ -889,6 +776,7 @@ pre code {
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   overflow: hidden;
+  min-width: 0;
 }
 
 .config-bar {
@@ -907,6 +795,7 @@ pre code {
   align-items: stretch;
   overflow-x: auto;
   scrollbar-width: none;
+  max-width: 100%;
 }
 
 .config-tabs::-webkit-scrollbar {
@@ -920,7 +809,7 @@ pre code {
   border-right: 1px solid var(--border);
   background: transparent;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.825rem;
   font-weight: 500;
   color: var(--text-secondary);
   white-space: nowrap;
@@ -957,62 +846,26 @@ pre code {
   overflow-x: auto;
   background: var(--bg-elevated);
   line-height: 1.65;
+  max-width: 100%;
 }
 
 .config-note {
   margin: 0;
-  padding: 0.85rem 1.25rem;
+  padding: 0.9rem 1.25rem;
   border-top: 1px solid var(--border);
   background: #090909;
-  font-size: 0.84rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
 /* ==========================================================================
-   18 MCP Tools Explorer
+   18 MCP Tools Grouped Reference
    ========================================================================== */
 
-.tool-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.filter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.42rem 0.78rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  font-weight: 500;
-  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
-}
-
-.filter-pill:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.filter-pill.is-active {
-  background: var(--text-primary);
-  border-color: var(--text-primary);
-  color: var(--bg);
-}
-
-.pill-count {
-  font-size: 0.7rem;
-  opacity: 0.7;
-  font-variant-numeric: tabular-nums;
-}
-
-.tool-grid {
+.tool-groups {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
   background: var(--border);
   border: 1px solid var(--border);
@@ -1020,75 +873,71 @@ pre code {
   overflow: hidden;
 }
 
-.tool-card {
-  padding: 1.15rem 1.2rem;
+.tool-group {
+  padding: 1.4rem 1.5rem;
   background: var(--bg-elevated);
-  transition: background-color 0.14s ease;
+  min-width: 0;
 }
 
-.tool-card:hover {
-  background: var(--bg-surface);
-}
-
-.tool-card[hidden] {
-  display: none;
-}
-
-.tool-card-top {
+.tool-group-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.55rem;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.tool-name {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  font-size: 0.84rem;
+.tool-group-head h3 {
+  margin: 0;
+  font-size: 1.02rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
 }
 
-.tool-badge {
+.tool-count {
   font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 500;
-  padding: 0.12rem 0.4rem;
-  border-radius: 3px;
-  border: 1px solid var(--border);
-  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
 }
 
-.badge-read {
-  color: var(--accent-blue);
-  border-color: rgba(82, 168, 255, 0.28);
-  background: rgba(82, 168, 255, 0.06);
-}
-
-.badge-write {
-  color: var(--accent-amber);
-  border-color: rgba(255, 178, 36, 0.28);
-  background: rgba(255, 178, 36, 0.06);
-}
-
-.badge-workspace {
-  color: #d4d4d4;
-  border-color: var(--border-strong);
-  background: var(--bg-surface);
-}
-
-.badge-organise {
-  color: var(--accent-green);
-  border-color: rgba(62, 207, 142, 0.28);
-  background: rgba(62, 207, 142, 0.06);
-}
-
-.tool-card p {
+.tool-list {
   margin: 0;
-  font-size: 0.845rem;
-  line-height: 1.5;
+}
+
+.tool-row {
+  display: grid;
+  grid-template-columns: minmax(175px, auto) 1fr;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  padding: 0.52rem 0;
+  border-bottom: 1px solid #181818;
+}
+
+.tool-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.tool-row dt {
+  margin: 0;
+}
+
+.tool-row dt code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--accent-blue);
+}
+
+.tool-row dd {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
   color: var(--text-secondary);
 }
 
@@ -1108,8 +957,9 @@ pre code {
 }
 
 .metric-cell {
-  padding: 1.35rem 1.15rem;
+  padding: 1.3rem 1.15rem;
   background: var(--bg-elevated);
+  min-width: 0;
 }
 
 .metric-value {
@@ -1128,7 +978,7 @@ pre code {
 }
 
 .metric-label {
-  font-size: 0.84rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 0.35rem;
@@ -1136,7 +986,7 @@ pre code {
 
 .metric-sub {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   line-height: 1.48;
   color: var(--text-secondary);
 }
@@ -1146,19 +996,20 @@ pre code {
   border-radius: var(--radius-md);
   background: var(--bg-elevated);
   overflow-x: auto;
+  max-width: 100%;
 }
 
 .eval-table {
   width: 100%;
-  min-width: 620px;
+  min-width: 600px;
   border-collapse: collapse;
   text-align: left;
-  font-size: 0.855rem;
+  font-size: 0.9rem;
 }
 
 .eval-table th,
 .eval-table td {
-  padding: 0.82rem 1rem;
+  padding: 0.85rem 1rem;
   border-bottom: 1px solid var(--border);
   border-right: 1px solid var(--border);
 }
@@ -1176,7 +1027,7 @@ pre code {
 .eval-table thead th {
   background: #090909;
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -1197,7 +1048,7 @@ pre code {
 }
 
 /* ==========================================================================
-   Safety Architecture (4 Invariants)
+   Safety Boundaries
    ========================================================================== */
 
 .invariants-grid {
@@ -1211,22 +1062,13 @@ pre code {
 }
 
 .invariant-card {
-  padding: 1.65rem;
+  padding: 1.5rem;
   background: var(--bg-elevated);
-}
-
-.invariant-num {
-  display: inline-block;
-  margin-bottom: 0.85rem;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--accent-blue);
-  letter-spacing: 0.06em;
+  min-width: 0;
 }
 
 .invariant-card h3 {
-  margin: 0 0 0.6rem;
+  margin: 0 0 0.55rem;
   font-size: 1.05rem;
   font-weight: 600;
   letter-spacing: -0.015em;
@@ -1235,8 +1077,8 @@ pre code {
 
 .invariant-card p {
   margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.62;
+  font-size: 0.9375rem;
+  line-height: 1.6;
   color: var(--text-secondary);
 }
 
@@ -1245,7 +1087,7 @@ pre code {
    ========================================================================== */
 
 .footer {
-  padding: 2.5rem 0 3.25rem;
+  padding: 2.25rem 0 2.75rem;
   background: var(--bg);
 }
 
@@ -1260,7 +1102,7 @@ pre code {
 .footer-brand p {
   margin: 0.35rem 0 0;
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   color: var(--text-muted);
 }
 
@@ -1273,7 +1115,7 @@ pre code {
 
 .footer-links a {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   color: var(--text-secondary);
 }
 
@@ -1282,7 +1124,7 @@ pre code {
 }
 
 /* ==========================================================================
-   Responsive Breakpoints (Desktop 1440px -> Tablet -> Mobile 390px)
+   Responsive Breakpoints
    ========================================================================== */
 
 @media (max-width: 980px) {
@@ -1290,8 +1132,8 @@ pre code {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .tool-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .tool-groups {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1305,25 +1147,20 @@ pre code {
   }
 
   .hero {
-    padding: 3rem 0 3.25rem;
+    padding: 2.75rem 0 3rem;
   }
 
   .section {
-    padding: 3.25rem 0;
+    padding: 3rem 0;
   }
 
   .surface-grid,
-  .invariants-grid,
-  .tool-grid {
+  .invariants-grid {
     grid-template-columns: 1fr;
   }
 
   .metrics-strip {
     grid-template-columns: 1fr;
-  }
-
-  .terminal-meta {
-    display: none;
   }
 
   .config-bar {
@@ -1342,21 +1179,21 @@ pre code {
   .hero-facts {
     gap: 0.55rem 1.25rem;
   }
+
+  .tool-row {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
 }
 
 @media (max-width: 440px) {
-  .eyebrow {
-    font-size: 0.66rem;
-    letter-spacing: 0.05em;
-  }
-
   .install-bar {
-    padding: 0.45rem 0.45rem 0.45rem 0.7rem;
+    padding: 0.45rem 0.45rem 0.45rem 0.75rem;
     gap: 0.5rem;
   }
 
   .install-bar code {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
   }
 
   .hero-btn-row {
