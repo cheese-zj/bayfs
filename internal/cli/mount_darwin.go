@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os/exec"
@@ -39,6 +40,39 @@ func isInDarwinMountTable(mountPoint string) bool {
 		}
 	}
 	return false
+}
+
+func listActiveWebDAVMounts(ctx context.Context) []WebDAVMountInfo {
+	cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if out, err := exec.CommandContext(cctx, "mount").Output(); err == nil {
+		return parseDarwinMountOutput(bytes.NewReader(out))
+	}
+
+	// Fallback to non-blocking kernel mount table query.
+	mounts := []WebDAVMountInfo{}
+	n, err := unix.Getfsstat(nil, unix.MNT_NOWAIT)
+	if err != nil || n <= 0 {
+		return mounts
+	}
+	buf := make([]unix.Statfs_t, n+8)
+	n, err = unix.Getfsstat(buf, unix.MNT_NOWAIT)
+	if err != nil || n <= 0 {
+		return mounts
+	}
+	for i := 0; i < n; i++ {
+		fsType := unix.ByteSliceToString(buf[i].Fstypename[:])
+		source := unix.ByteSliceToString(buf[i].Mntfromname[:])
+		mntOn := unix.ByteSliceToString(buf[i].Mntonname[:])
+		if isAgentDriveMountCandidate(mntOn, source, fsType) {
+			mounts = append(mounts, WebDAVMountInfo{
+				MountPoint: mntOn,
+				Source:     source,
+				FSType:     fsType,
+			})
+		}
+	}
+	return mounts
 }
 
 func mountWebDAVBackend(ctx context.Context, spec webdavMountSpec) (bool, string, func() error, error) {

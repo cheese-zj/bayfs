@@ -7,7 +7,8 @@ Canonical links used across all listings:
 - Repository: `https://github.com/cheese-zj/agentdrive`
 - Documentation site: `https://cheese-zj.github.io/agentdrive/`
 - Licence: MIT
-- Install (Go single binary): `go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest`
+- Install (CLI + standalone native TUI, zero Node.js): `curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh`
+- Install (Go CLI & MCP server only): `go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest`
 - Offline demo (zero OAuth): `agentdrive demo seed /tmp/agentdrive-demo --scenario hard`
 
 ---
@@ -21,22 +22,26 @@ Local-first Google Drive CLI, SQLite Changes API index, Git-like workspace sync,
 
 **Two-paragraph technical description:**
 
-`agentdrive` is a single zero-CGo Go binary (MIT licence) that connects AI coding agents (Claude Code, Codex, Antigravity, Gemini CLI, Cursor) to one or more Google Drive accounts over stdio MCP (`agentdrive mcp`) or JSON CLI. By default, each account uses Google's `drive.file` scope inside an isolated `AgentDrive/` folder so personal files stay invisible unless you explicitly opt into `readonly` or `full` mode. One private BYO Google Cloud Desktop App OAuth client authenticates all of your Google accounts (including bundled 2 TB–30 TB Google AI / Gemini / Google One storage) with no third-party token broker or shared rate limits.
+`agentdrive` ships two prebuilt native binaries (MIT licence) that connect AI coding agents (Claude Code, Codex, Antigravity, Gemini CLI, Cursor) to one or more Google Drive accounts over stdio MCP (`agentdrive mcp`) or JSON CLI (`agentdrive`), plus a standalone ~4.6 MB native terminal UI (`agentdrive-tui`). By default, each account uses Google's `drive.file` scope inside an isolated `AgentDrive/` folder so personal files stay invisible unless you explicitly opt into `readonly` or `full` mode. One private BYO Google Cloud Desktop App OAuth client authenticates all of your Google accounts (including bundled 2 TB–30 TB Google AI / Gemini / Google One storage) with no third-party token broker or shared rate limits.
 
-Metadata syncs incrementally via the Drive Changes API into a local SQLite database (`modernc.org/sqlite`), so `drive_tree`, `drive_ls`, `drive_stat`, `drive_audit`, and offline filename search return immediately with zero network downloads. For local analysis and edits, agents bind a folder into a Git-like workspace (`pull`, `status`, `diff`, `push` with conflict checks and trash-only deletes). For bulk cleanups, agents compile a strict declarative `plan.json` (`DisallowUnknownFields`), validate offline, dry-run, apply with an atomic rollback journal, and undo cleanly in one call. An optional 6-tab Vercel Labs `tui` (`0.4.1`, requires Node 24+) adds an in-TUI setup wizard, Explorer, DaisyDisk-style storage treemap, 1-click dedupe/rollback, and macOS File Provider (`--native`) / WebDAV mount control.
+Metadata syncs incrementally via the Drive Changes API into a local SQLite database (`modernc.org/sqlite`, zero CGo), so `drive_tree`, `drive_ls`, `drive_stat`, `drive_audit`, pooled `audit --all` (Drive Health score `0–100` / grade `A`–`F`, staleness buckets, sharing exposure, cross-account MD5 duplicates), and offline filename search return immediately with zero network downloads. For local analysis and edits, agents bind a folder into a Git-like workspace (`pull`, `status`, `diff`, `push` with conflict checks and trash-only deletes). For bulk cleanups, agents compile a strict declarative `plan.json` (`DisallowUnknownFields`), validate offline, dry-run, apply with an atomic rollback journal, and undo cleanly in one call. The bundled standalone 4-tab analytical & onboarding TUI (`agentdrive-tui`, compiled with Vercel Labs `scriptc`, ~97 ms startup, zero Node.js at runtime) covers `1 Overview`, `2 Treemap` (uncapped `--limit 0` DaisyDisk view), `3 Hygiene & Plans` (6-category triage + Rollback Journal Picker), and `4 Setup & Health` (guided OAuth wizard, `auth doctor`, external `mount status`, live 18-tool MCP probe), plus `Ctrl+F` filter modal, `Ctrl+K` palette, and zero-kext macOS (`--native` File Provider + `mount_webdav`) and Linux (GVfs `gio mount`, `mount.davfs`, loopback WebDAV) mounts.
 
 **Tags:**
-`google-drive`, `mcp`, `mcp-server`, `go`, `sqlite`, `cli`, `tui`, `macos`, `file-provider`, `webdav`, `workspace-sync`, `claude-code`, `codex`, `agent-skills`
+`google-drive`, `mcp`, `mcp-server`, `go`, `sqlite`, `cli`, `tui`, `macos`, `linux`, `file-provider`, `webdav`, `workspace-sync`, `claude-code`, `codex`, `agent-skills`
 
 **Install & run commands:**
 
 ```bash
-# Install the Go binary (includes CLI and 18-tool stdio MCP server)
-go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest
+# Recommended: install both agentdrive (CLI, 18-tool MCP, mount) and standalone native agentdrive-tui (zero Node.js)
+curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
+
+# Or install the standalone Go CLI & MCP server only
+# go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest
 
 # Optional: one-time ~2 min BYO OAuth setup and account login
-agentdrive auth setup
+agentdrive tui --setup           # or `agentdrive auth setup` in CLI mode
 agentdrive auth login personal
+agentdrive auth doctor --verify
 
 # Start the 18-tool stdio MCP server
 agentdrive mcp
@@ -68,7 +73,7 @@ Draft `server.json` for publication via `mcp-publisher` once a tagged release bi
   "name": "io.github.cheese-zj/agentdrive",
   "title": "agentdrive (Google Drive MCP Server)",
   "description": "Local-first Google Drive CLI, SQLite Changes API index, Git-like workspace sync, declarative rollback organiser, and 18-tool stdio MCP server.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "repository": {
     "url": "https://github.com/cheese-zj/agentdrive",
     "source": "github"
@@ -91,7 +96,7 @@ curl "https://registry.modelcontextprotocol.io/v0/servers?search=agentdrive"
 - **Repository URL:** `https://github.com/cheese-zj/agentdrive`
 - **Homepage / Docs URL:** `https://cheese-zj.github.io/agentdrive/`
 - **Transport:** `stdio` (`agentdrive mcp`)
-- **Language / Runtime:** Go (zero CGo; optional Node 24+ only for `agentdrive tui`)
+- **Language / Runtime:** Go (zero CGo) + standalone native `scriptc` TUI binary (zero Node.js at runtime; Node 24+ only for TUI source builds)
 - **Licence:** MIT
 - **Auth model:** Local BYO Google Cloud Desktop App OAuth (`drive.file` isolated `AgentDrive/` by default; opt-in `readonly` / `full`); zero hosted relay.
 - **Reviewer smoke test (no Google credentials needed):**
@@ -146,7 +151,7 @@ npx skills add cheese-zj/agentdrive --skill agentdrive-organizer -a claude-code
 
 **`agentdrive` (`skills/agentdrive/SKILL.md`)**
 - **Summary:** Operate Google Drive safely via `agentdrive` CLI (`--json`) or its 18-tool stdio MCP server. Enforces local SQLite discovery (`accounts`, `tree`, `ls`, `audit`), server-side or offline search, bounded reads (`--max-bytes`), Git-like `workspace` pull/diff/push, declarative `plan.json` edits, and trash-only deletes.
-- **Prerequisite:** `go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest`
+- **Prerequisite:** `curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh` (installs CLI, 18-tool MCP server, and standalone native TUI; or `go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest` for Go CLI & MCP only)
 
 **`agentdrive-organizer` (`skills/agentdrive-organizer/SKILL.md`)**
 - **Summary:** Four-stage Drive cleanup playbook (`Scout -> Taxonomist -> Adversarial Verifier -> Reversible Executor`). Keeps read-only reconnaissance separate from plan compilation, enforces a 4 KB content-peeking cap on ambiguous Docs/text only, validates strict `plan.json` schemas offline (`DisallowUnknownFields`), requires `--dry-run`, and outputs a before/after audit plus the exact rollback command.
@@ -179,18 +184,18 @@ So I structured `agentdrive` around four architectural invariants:
 1. **Local SQLite metadata via the Drive Changes API:** `modernc.org/sqlite` (zero CGo) caches paths, sizes, MD5 hashes, MIME types, and parent links per account. `tree`, `ls`, `stat`, `audit`, and offline filename search run locally in milliseconds with zero blob downloads. Full-text search uses Drive's server-side search API without pulling files.
 2. **Isolated by default (`drive.file`):** New accounts default to `agent-disk` mode, which only exposes an app-created `AgentDrive/` folder. Your personal Drive stays invisible unless you explicitly add an account with `--mode readonly` or `--mode full`. One private BYO Google Cloud Desktop App OAuth client works across all your accounts (no CASA audit, no third-party token relay, no shared rate limits).
 3. **Strict declarative plans + atomic rollback journals:** Instead of letting an agent run ad-hoc `mv` and `rm` loops, bulk cleanup compiles to a single `plan.json` (`mkdir`, `move`, `trash_duplicate`, `trash_empty_folder`), validates offline against SQLite invariants, previews via `--dry-run`, executes with trash-only deletes, and records an atomic rollback journal (`agentdrive plan rollback <journal.json>`).
-4. **Git-like local workspaces + optional desktop mounts & TUI:** `workspace bind/pull/status/diff/push` materialises files locally with `--max-size` guards and MD5/timestamp conflict checks. For human browsing, there is a 6-tab interactive terminal UI with a guided setup wizard, Explorer, storage treemap, 1-click dedupe/rollback, Mount & Sync, Multi-Account Search, and fuzzy `Ctrl+K` palette. On macOS, `agentdrive mount --native` compiles a small embedded Swift File Provider extension (`~/Applications/AgentDrive.app`) that mounts directly under Finder Locations (`~/Library/CloudStorage`) with zero kernel extensions, alongside macOS and Linux WebDAV mounting (`mount_webdav`, GVfs `gio mount`, or `mount.davfs`).
+4. **Git-like local workspaces + zero-kext mounts + standalone native 4-tab TUI:** `workspace bind/pull/status/diff/push` materialises files locally with `--max-size` guards and MD5/timestamp conflict checks. Because `agentdrive mount` already mounts Drive onto macOS Finder (`--native` File Provider compiled and ad-hoc signed locally via `swiftc` with zero Apple Developer licence needed, or `mount_webdav`) and Linux (GVfs `gio mount`, `mount.davfs`, or loopback WebDAV), the bundled standalone ~4.6 MB native TUI (`agentdrive-tui`, compiled with Vercel Labs `scriptc`, ~97 ms startup, zero Node.js at runtime) skips duplicating a file manager and focuses on 4 tabs: `1 Overview` (pooled multi-account quota, Drive Health score `A`–`F`, staleness & sharing), `2 Treemap` (uncapped `--limit 0` DaisyDisk view with `Bytes` vs `Item Count`), `3 Hygiene & Plans` (6-category triage including cross-account duplicates + interactive Rollback Journal Picker), and `4 Setup & Health` (guided OAuth wizard, `auth doctor`, external `mount status`, live 18-tool MCP probe), plus a `Ctrl+F` Analytical Filter modal and `Ctrl+K` Command Palette.
 
 **One small schema lesson while testing with agents:**
 Early on, an agent wrote `"dest"` instead of `"to_folder"` in `plan.json`. Standard Go `json.Unmarshal` silently ignored the unknown field and moved the file to `/`. Switching to strict `DisallowUnknownFields` decoding and exposing the full plan JSON schema in `plan schema` and MCP `inputSchema` prevented that whole class of silent mis-moves.
 
 **Honest trade-offs:**
 - Connecting real Google accounts requires a one-time ~2-minute BYO OAuth Desktop client setup in Google Cloud Console (`agentdrive auth setup` or the TUI wizard guides you through it and auto-imports `client_secret_*.json` from `~/Downloads`).
-- The Go CLI and 18-tool MCP server ship as a single static binary for macOS and Linux (`arm64`/`amd64`), while the optional interactive TUI currently requires Node 24+.
-- Native File Provider (`--native`) is macOS-only and needs Xcode Command Line Tools (`swiftc`) once to compile the local extension. Linux users get GVfs (`gio mount`), `mount.davfs`, or loopback WebDAV, plus the full CLI and MCP server.
+- Prebuilt releases (`curl | sh`) bundle both `agentdrive` (static Go CLI + 18-tool MCP server + mount) and `agentdrive-tui` (standalone ~4.6 MB native binary compiled with `scriptc`) for macOS and Linux (`arm64`/`amd64`) with zero Node.js required at runtime. Node 24+ is only needed when developing or building the TUI from a cloned repository (`make build-tui`).
+- Zero Apple Developer licence or notarisation is needed: terminal installs bypass quarantine, WebDAV needs zero signing, and `--native` File Provider (macOS-only) compiles and ad-hoc signs locally via Xcode Command Line Tools (`swiftc`). Linux users get GVfs (`gio mount`), `mount.davfs`, or loopback WebDAV, plus the full CLI, native TUI, and MCP server.
 - Google Docs/Sheets/Slides export cleanly as Markdown/CSV/text for reading, but structured in-place editing of Workspace document trees is not built yet.
 
-If you want to poke at the CLI, audit engine, 18-tool MCP server, or TUI without touching Google OAuth, there is an offline sandbox seeded in 10 seconds:
+If you want to poke at the CLI, pooled audit engine, 18-tool MCP server, or standalone native TUI without touching Google OAuth, there is an offline sandbox seeded in 10 seconds:
 
 ```bash
 curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
@@ -198,8 +203,10 @@ agentdrive demo seed /tmp/agentdrive-demo --scenario hard
 export AGENTDRIVE_CONFIG_DIR="/tmp/agentdrive-demo/config"
 export AGENTDRIVE_DATA_DIR="/tmp/agentdrive-demo/data"
 export AGENTDRIVE_MOCK_DIR="/tmp/agentdrive-demo/mock"
+agentdrive audit --all
 agentdrive audit personal:/
-agentdrive tree personal:/
+agentdrive tree personal:/ --limit 0
+agentdrive tui
 ```
 
 Docs & comparison against archived `server-gdrive`, Google's preview remote MCP, and `rclone`: https://cheese-zj.github.io/agentdrive/
@@ -234,11 +241,11 @@ I built **`agentdrive`** (open source, MIT, single Go binary) so Claude can use 
 ### Setup with Claude Code (18 stdio MCP tools)
 
 ```bash
-# 1. Install the Go binary
-go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest
+# 1. Install both agentdrive (CLI + 18-tool MCP) and standalone native agentdrive-tui (zero Node.js)
+curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
 
 # 2. One-time guided BYO OAuth setup (~2 min; works across all your Google accounts)
-agentdrive auth setup
+agentdrive tui --setup           # or `agentdrive auth setup` in CLI mode
 agentdrive auth login personal
 agentdrive auth login gemini-2tb
 
@@ -264,17 +271,18 @@ For Claude Desktop (`claude_desktop_config.json`):
 
 ### Try it in 10 seconds with zero OAuth
 
-If you want to test the audit, tree, MCP tools, or the interactive 6-tab terminal UI (DaisyDisk-style storage treemap + 1-click dedupe) before setting up Google Cloud OAuth:
+If you want to test the pooled audit, tree, MCP tools, or the standalone native 4-tab analytical & onboarding terminal UI (Overview health score, DaisyDisk storage treemap, 6-category Hygiene & Plans with Rollback Journal Picker, guided Setup & Health) before setting up Google Cloud OAuth:
 
 ```bash
 agentdrive demo seed /tmp/agentdrive-demo --scenario hard
 export AGENTDRIVE_CONFIG_DIR="/tmp/agentdrive-demo/config"
 export AGENTDRIVE_DATA_DIR="/tmp/agentdrive-demo/data"
 export AGENTDRIVE_MOCK_DIR="/tmp/agentdrive-demo/mock"
-agentdrive audit personal:/
+agentdrive audit --all
+agentdrive tui
 ```
 
-**Trade-offs to know up front:** connecting real Google accounts takes one ~2-minute BYO OAuth setup in Google Cloud Console (so your tokens never pass through a third-party server, and you never share API quotas). The Go binary and MCP server have zero runtime dependencies; the optional interactive TUI currently needs Node 24+.
+**Trade-offs to know up front:** connecting real Google accounts takes one ~2-minute BYO OAuth setup in Google Cloud Console (so your tokens never pass through a third-party server, and you never share API quotas). Prebuilt installs (`curl | sh`) bundle both `agentdrive` and `agentdrive-tui` as standalone native binaries with zero Node.js required at runtime (Node 24+ is only needed when building the TUI from source).
 
 Repo: https://github.com/cheese-zj/agentdrive
 Docs & comparison: https://cheese-zj.github.io/agentdrive/
@@ -290,31 +298,30 @@ Docs & comparison: https://cheese-zj.github.io/agentdrive/
 
 **Body:**
 
-I built **`agentdrive`** (MIT, Go + Swift File Provider + Vercel Labs `tui`), a local-first Google Drive tool for macOS developers and power users who juggle multiple Google accounts (for example, bundled 2 TB–30 TB Google AI / Google One accounts alongside work Drives) and want fast Finder access without kernel extensions or third-party cloud brokers.
+I built **`agentdrive`** (MIT, Go + Swift File Provider + standalone native `scriptc` TUI), a local-first Google Drive tool for macOS developers and power users who juggle multiple Google accounts (for example, bundled 2 TB–30 TB Google AI / Google One accounts alongside work Drives) and want fast Finder access without kernel extensions, an Apple Developer licence, or third-party cloud brokers.
 
 **What it does on macOS:**
 
-- **Native macOS File Provider (`agentdrive mount --native`):** Embeds a small Swift File Provider host + extension compiled locally into `~/Applications/AgentDrive.app`. Each connected Google account registers directly in Finder's **Locations** sidebar under `~/Library/CloudStorage` with zero kernel extensions and no `127.0.0.1` wrapper.
-- **Kext-free WebDAV fallback (`agentdrive mount --all --mount-point ~/Drives/agentdrive --open`):** Backed by a local SQLite metadata cache synced via Google's Changes API, a 3-tier RAM + persistent disk cache (default 2 GB), 4 MB aligned byte-range streaming with read-ahead prefetching, Spotlight suppression (`.metadata_never_index`), AppleDouble (`._*`) sidecar handling, and a download-storm guard (`--storm-limit` / `--block-storms`).
+- **Native macOS File Provider (`agentdrive mount --native`):** Embeds a small Swift File Provider host + extension compiled and ad-hoc signed locally into `~/Applications/AgentDrive.app` (zero Apple Developer licence or notarisation needed). Each connected Google account registers directly in Finder's **Locations** sidebar under `~/Library/CloudStorage` with zero kernel extensions and no `127.0.0.1` wrapper.
+- **Kext-free WebDAV fallback (`agentdrive mount --all --mount-point ~/Drives/agentdrive --open`):** Backed by a local SQLite metadata cache synced via Google's Changes API, a 3-tier RAM + persistent disk cache (default 2 GB), 4 MB aligned byte-range streaming with read-ahead prefetching, Spotlight suppression (`.metadata_never_index`), AppleDouble (`._*`) sidecar handling, a download-storm guard (`--storm-limit` / `--block-storms`), and cross-platform `agentdrive mount status` detection.
 - **Read-only by default:** Pass `--read-write` explicitly if you want writes through Finder. Deletes always move to Google Drive Trash, and native Google Docs/Sheets/Slides export cleanly as Markdown/CSV/text without getting corrupted by accidental overwrites.
-- **Interactive 6-tab terminal UI (`agentdrive tui`):** Built on Vercel Labs `tui` (`0.4.1`) with an in-TUI Google Drive onboarding wizard, multi-account Explorer with live Markdown previews, a **DaisyDisk-style storage treemap** over instant SQLite metadata, 1-click duplicate/empty-folder cleanup with atomic rollback journals, Mount & Sync control, multi-account Search, and a fuzzy `Ctrl+K` command palette.
+- **Standalone native 4-tab analytical & onboarding TUI (`agentdrive tui` / `agentdrive-tui`):** Compiled into a ~4.6 MB native executable with Vercel Labs `scriptc` (~97 ms startup, zero Node.js required at runtime). Instead of duplicating Finder, it focuses on what Finder cannot do: **`1 Overview`** (pooled multi-account quota, Drive Health score `A`–`F`, staleness histogram, sharing exposure), **`2 Treemap`** (uncapped `--limit 0` DaisyDisk view with `Bytes` vs `Item Count` toggle `m` and Reveal in Mounted Folder `f`), **`3 Hygiene & Plans`** (6-category triage including cross-account duplicates + Rollback Journal Picker), and **`4 Setup & Health`** (4-stage OAuth wizard with live `~/Downloads` radar, `auth doctor`, account manager, external `mount status`, live 18-tool MCP probe), plus a global `Ctrl+F` Analytical Filter modal and `Ctrl+K` palette.
 - **AI-agent ready when you want it:** Ships an 18-tool stdio MCP server (`agentdrive mcp`) with `drive.file` folder isolation by default (`AgentDrive/`).
 
 **Honest prerequisites & trade-offs:**
 - **One-time BYO OAuth (~2 min):** You create one private Google Cloud Desktop App OAuth client (guided inside `agentdrive auth setup` or the TUI wizard, with `~/Downloads/client_secret_*.json` auto-detection). That single client works across all your Google accounts with no shared quotas or third-party servers.
-- **`--native` File Provider:** macOS-only; requires Xcode Command Line Tools (`xcode-select --install`) once so `swiftc` can compile and ad-hoc sign `AgentDrive.app` locally, plus toggling AgentDrive on once in System Settings -> Login Items & Extensions -> File Providers.
-- **Interactive TUI:** Currently requires Node 24+. The Go CLI and mount server run as a standalone binary.
+- **`--native` File Provider:** macOS-only; zero Apple Developer licence or notarisation needed, though it requires Xcode Command Line Tools (`xcode-select --install`) once so `swiftc` can compile and ad-hoc sign `AgentDrive.app` locally, plus toggling AgentDrive on once in System Settings -> Login Items & Extensions -> File Providers.
+- **Zero Node.js runtime in releases:** `curl | sh` installs both `agentdrive` and `agentdrive-tui` as standalone native binaries; Node 24+ is only needed if you build the TUI from source (`make build-tui`).
 
-Try the offline demo sandbox first with zero OAuth:
+Install both native binaries and try the offline demo sandbox first with zero OAuth:
 
 ```bash
-git clone https://github.com/cheese-zj/agentdrive.git
-cd agentdrive && make build && npm --prefix tui install
-./bin/agentdrive demo seed /tmp/agentdrive-demo --scenario hard
+curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
+agentdrive demo seed /tmp/agentdrive-demo --scenario hard
 AGENTDRIVE_CONFIG_DIR=/tmp/agentdrive-demo/config \
 AGENTDRIVE_DATA_DIR=/tmp/agentdrive-demo/data \
 AGENTDRIVE_MOCK_DIR=/tmp/agentdrive-demo/mock \
-./bin/agentdrive tui
+agentdrive tui
 ```
 
 GitHub: https://github.com/cheese-zj/agentdrive
@@ -325,35 +332,36 @@ Site: https://cheese-zj.github.io/agentdrive/
 ### 5B. r/commandline Variant
 
 **Title:**
-`agentdrive: Go CLI, local SQLite Changes API index, Git-like workspace sync, and 6-tab TUI with DaisyDisk treemap for Google Drive`
+`agentdrive: Go CLI, local SQLite Changes API index, Git-like workspace sync, and standalone 4-tab native TUI with DaisyDisk treemap for Google Drive`
 
 **Body:**
 
-I built **`agentdrive`** (MIT, Go) to treat Google Drive like a local-first Unix tool instead of a slow FUSE mount.
+I built **`agentdrive`** (MIT, Go + standalone native `scriptc` TUI) to treat Google Drive like a local-first Unix tool instead of a slow FUSE mount.
 
 **Core workflow:**
 
-- **Instant local SQLite index (`modernc.org/sqlite`, zero CGo):** Syncs metadata incrementally via the Drive Changes API. `agentdrive tree`, `ls`, `stat`, `audit`, and `search --local` run offline in milliseconds with zero blob downloads. Every command supports `--json`.
+- **Instant local SQLite index (`modernc.org/sqlite`, zero CGo):** Syncs metadata incrementally via the Drive Changes API. `agentdrive tree --limit 0`, `ls`, `stat`, `audit [target]`, pooled `audit --all` (Drive Health score `A`–`F`, staleness buckets, sharing exposure, cross-account MD5 duplicates), and `search --local` run offline in milliseconds with zero blob downloads. Every command supports `--json` (including `auth doctor`, `mount status`, and `account set-default/set-access/remove`).
 - **Multi-account BYO OAuth (`auth setup` + `auth login`):** One private Google Cloud Desktop App client authenticates unlimited personal and work Google accounts. Accounts default to Google's `drive.file` scope (`AgentDrive/` isolated folder), with opt-in `--mode readonly` and `--mode full`.
 - **Git-like workspace sync (`workspace bind / pull / status / diff / push`):** Bind a local project directory to a remote Drive folder, pull selectively with `--max-size`, edit with `rg`/`duckdb`/`python`/`ffmpeg`, inspect unified diffs, and push with MD5/timestamp conflict checks and trash-only deletes.
 - **Declarative cleanup plans with atomic rollback (`audit` + `plan validate / apply / rollback`):** Compile `mkdir`, `move`, `trash_duplicate`, and `trash_empty_folder` operations into strict JSON (`DisallowUnknownFields`), validate offline, dry-run, apply with a rollback journal, and revert in one command.
-- **Interactive 6-tab TUI (`agentdrive tui`, Vercel Labs `tui` `0.4.1`):** Guided Drive setup wizard, Explorer with live Google Doc Markdown preview, DaisyDisk-style storage treemap, 1-click dedupe & plan rollback, Mount & Sync (macOS native File Provider `--native` + kext-free WebDAV), multi-account Search, and a fuzzy `Ctrl+K` palette.
+- **Standalone native 4-tab analytical & onboarding TUI (`agentdrive tui` / `agentdrive-tui`, ~4.6 MB compiled with `scriptc`, zero Node.js at runtime):** `1 Overview` (pooled quota, Drive Health score `A`–`F`, staleness & sharing), `2 Treemap` (uncapped DaisyDisk map with `Bytes` vs `Item Count`), `3 Hygiene & Plans` (6-category triage + interactive Rollback Journal Picker), and `4 Setup & Health` (OAuth wizard, `auth doctor`, external `mount status`, live 18-tool MCP probe), plus `Ctrl+F` Analytical Filter modal and `Ctrl+K` palette.
 - **18-tool stdio MCP server (`agentdrive mcp`):** Exposes the same index, workspace, and rollback-plan primitives to Claude Code, Codex, and other MCP hosts.
 
 **Trade-offs:**
-- Connecting live Google accounts requires a one-time ~2-minute Google Cloud Desktop OAuth client setup (`agentdrive auth setup` walks through it and auto-imports from `~/Downloads`).
-- The Go CLI + MCP binary has zero runtime dependencies; the optional TUI requires Node 24+.
-- Native File Provider mount (`--native`) is macOS-only and uses `swiftc` once; WebDAV loopback works across platforms.
+- Connecting live Google accounts requires a one-time ~2-minute Google Cloud Desktop OAuth client setup (`agentdrive auth setup` or `agentdrive tui --setup` walks through it and auto-imports from `~/Downloads`).
+- Prebuilt installs (`curl | sh`) bundle both `agentdrive` and `agentdrive-tui` with zero Node.js runtime dependency; Node 24+ is only needed when developing or building the TUI from source (`make build-tui`).
+- Native File Provider mount (`--native`) is macOS-only and compiles locally with `swiftc` (zero Apple Developer licence needed); Linux supports GVfs (`gio mount`), `mount.davfs`, and loopback WebDAV.
 
-Install or test offline in 10 seconds (zero OAuth):
+Install both native binaries and test offline in 10 seconds (zero OAuth):
 
 ```bash
-go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest
+curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
 agentdrive demo seed /tmp/agentdrive-demo --scenario hard
 AGENTDRIVE_CONFIG_DIR=/tmp/agentdrive-demo/config \
 AGENTDRIVE_DATA_DIR=/tmp/agentdrive-demo/data \
 AGENTDRIVE_MOCK_DIR=/tmp/agentdrive-demo/mock \
-agentdrive audit personal:/
+agentdrive audit --all
+agentdrive tui
 ```
 
 Repo: https://github.com/cheese-zj/agentdrive
@@ -372,7 +380,7 @@ Attach a 30–45 second screen capture to Post 1 showing:
 
 > Sitting on 2–30 TB of bundled Google Drive storage?
 >
-> I built agentdrive (MIT, Go): local-first Drive CLI, 18-tool MCP server, macOS File Provider mount, and 6-tab TUI with a DaisyDisk treemap.
+> I built agentdrive (MIT, Go): Drive CLI, 18-tool MCP server, macOS/Linux mounts, and 4-tab native TUI (DaisyDisk treemap).
 >
 > Demo: treemap -> 1-click dedupe -> rollback -> Finder.
 >
@@ -392,7 +400,7 @@ Attach a 30–45 second screen capture to Post 1 showing:
 > curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
 >
 > Try offline (zero OAuth): agentdrive demo seed
-> BYO OAuth takes ~2 min once; optional TUI needs Node 24+.
+> CLI + standalone native TUI bundled (zero Node.js); BYO OAuth takes ~2 min once.
 >
 > https://cheese-zj.github.io/agentdrive/
 
@@ -424,7 +432,7 @@ Reject copy containing:
 
 ### Check 3: Honest Engineering Balance
 
-- State concrete prerequisites and trade-offs explicitly (one-time ~2-min BYO OAuth setup, Node 24+ for the optional TUI, macOS + `swiftc` for `--native` File Provider, metadata-only SQLite index, read-only Workspace exports).
+- State concrete prerequisites and trade-offs explicitly (one-time ~2-min BYO OAuth setup, zero Node.js runtime in release binaries with Node 24+ only for building the TUI from source, macOS + `swiftc` with zero Apple Developer licence for `--native` File Provider, metadata-only SQLite index, read-only Workspace exports).
 - Cite exact tool names, CLI flags, and file paths verified against `internal/mcp/server.go`.
 
 ### Check 4: Spelling & Style Consistency

@@ -35,6 +35,18 @@ func runNativeFileProviderMount(
 	return fmt.Errorf("--native File Provider mount is only supported on macOS; on %s, use loopback WebDAV instead (`agentdrive mount --all`)", runtime.GOOS)
 }
 
+func isNativeFileProviderInstalled() bool {
+	return false
+}
+
+func queryNativeFileProviderStatus(_ context.Context) (NativeFileProviderStatus, error) {
+	return NativeFileProviderStatus{
+		Supported: false,
+		Installed: false,
+		Domains:   []NativeDomainStatus{},
+	}, nil
+}
+
 func newMountNativeSubcmds(_ *rootState) []*cobra.Command {
 	return nil
 }

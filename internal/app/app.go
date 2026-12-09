@@ -150,7 +150,7 @@ func (a *App) Sync(ctx context.Context, accountName string, allAccounts, fullRes
 		accounts = append(accounts, acct)
 	}
 
-	var results []*index.SyncStats
+	results := make([]*index.SyncStats, 0, len(accounts))
 	for _, acct := range accounts {
 		backend, err := a.backendFor(ctx, acct)
 		if err != nil {
@@ -278,6 +278,7 @@ func (a *App) List(ctx context.Context, targetSpec string, limit int, refresh bo
 type TreeEntry struct {
 	Account  string `json:"account"`
 	ID       string `json:"id"`
+	ParentID string `json:"parent_id,omitempty"`
 	Path     string `json:"path"`
 	Name     string `json:"name"`
 	Depth    int    `json:"depth"`
@@ -287,18 +288,21 @@ type TreeEntry struct {
 }
 
 // Tree returns a deterministic depth-first listing of a remote folder from SQLite (zero API calls).
+// A limit <= 0 returns the complete uncapped tree.
 func (a *App) Tree(ctx context.Context, targetSpec string, maxDepth, limit int) ([]TreeEntry, error) {
-	if limit <= 0 {
-		limit = 500
-	}
 	resolved, err := a.ResolveTarget(ctx, targetSpec, true)
 	if err != nil {
 		return nil, err
 	}
 	if !resolved.File.IsFolder() {
+		parentID := ""
+		if len(resolved.File.Parents) > 0 {
+			parentID = resolved.File.Parents[0]
+		}
 		return []TreeEntry{{
 			Account:  resolved.Account.Name,
 			ID:       resolved.File.ID,
+			ParentID: parentID,
 			Path:     resolved.Path,
 			Name:     resolved.File.Name,
 			Depth:    0,
@@ -315,18 +319,33 @@ func (a *App) Tree(ctx context.Context, targetSpec string, maxDepth, limit int) 
 		if maxDepth > 0 && depth > maxDepth {
 			return nil
 		}
-		children, err := a.Store.ListChildren(resolved.Account.Name, folderID, false, 10000)
+		if limit > 0 && len(out) >= limit {
+			return nil
+		}
+		children, err := a.Store.ListChildrenAll(resolved.Account.Name, folderID)
 		if err != nil {
 			return err
 		}
+		sort.Slice(children, func(i, j int) bool {
+			if children[i].IsFolder() != children[j].IsFolder() {
+				return children[i].IsFolder()
+			}
+			ni := strings.ToLower(children[i].Name)
+			nj := strings.ToLower(children[j].Name)
+			if ni != nj {
+				return ni < nj
+			}
+			return children[i].ID < children[j].ID
+		})
 		for _, ch := range children {
-			if len(out) >= limit {
+			if limit > 0 && len(out) >= limit {
 				return nil
 			}
 			fullPath := strings.TrimRight(prefix, "/") + "/" + ch.Name
 			out = append(out, TreeEntry{
 				Account:  resolved.Account.Name,
 				ID:       ch.ID,
+				ParentID: folderID,
 				Path:     fullPath,
 				Name:     ch.Name,
 				Depth:    depth,
@@ -432,7 +451,7 @@ func (a *App) Search(ctx context.Context, query, accountName string, allAccounts
 		return hits, nil
 	}
 
-	var hits []SearchHit
+	hits := make([]SearchHit, 0)
 	for _, acct := range accounts {
 		backend, err := a.backendFor(ctx, acct)
 		if err != nil {
@@ -820,7 +839,22 @@ func (a *App) WorkspacePull(ctx context.Context, dir string, opts workspace.Pull
 	if err != nil {
 		return nil, err
 	}
-	return workspace.Pull(ctx, ws, acct, a.Store, backend, opts)
+	res, err := workspace.Pull(ctx, ws, acct, a.Store, backend, opts)
+	if err != nil {
+		return nil, err
+	}
+	if res != nil {
+		if res.Downloaded == nil {
+			res.Downloaded = []string{}
+		}
+		if res.Exported == nil {
+			res.Exported = []string{}
+		}
+		if res.Skipped == nil {
+			res.Skipped = []string{}
+		}
+	}
+	return res, nil
 }
 
 func (a *App) WorkspaceStatus(ctx context.Context, dir string, refreshRemote bool) (*workspace.Workspace, []workspace.StatusEntry, error) {
@@ -840,7 +874,13 @@ func (a *App) WorkspaceStatus(ctx context.Context, dir string, refreshRemote boo
 		}
 	}
 	entries, err := workspace.Status(ctx, ws, acct, a.Store, backend, refreshRemote)
-	return ws, entries, err
+	if err != nil {
+		return ws, nil, err
+	}
+	if entries == nil {
+		entries = []workspace.StatusEntry{}
+	}
+	return ws, entries, nil
 }
 
 func (a *App) WorkspaceDiff(ctx context.Context, dir string, filterPaths []string) ([]workspace.FileDiff, error) {
@@ -848,7 +888,14 @@ func (a *App) WorkspaceDiff(ctx context.Context, dir string, filterPaths []strin
 	if err != nil {
 		return nil, err
 	}
-	return workspace.Diff(ws, entries, filterPaths)
+	diffs, err := workspace.Diff(ws, entries, filterPaths)
+	if err != nil {
+		return nil, err
+	}
+	if diffs == nil {
+		diffs = []workspace.FileDiff{}
+	}
+	return diffs, nil
 }
 
 func (a *App) WorkspacePush(ctx context.Context, dir string, opts workspace.PushOptions) (*workspace.PushResult, error) {
@@ -864,7 +911,14 @@ func (a *App) WorkspacePush(ctx context.Context, dir string, opts workspace.Push
 	if err != nil {
 		return nil, err
 	}
-	return workspace.Push(ctx, ws, acct, a.Store, backend, opts)
+	res, err := workspace.Push(ctx, ws, acct, a.Store, backend, opts)
+	if err != nil {
+		return nil, err
+	}
+	if res != nil && res.Actions == nil {
+		res.Actions = []workspace.PushAction{}
+	}
+	return res, nil
 }
 
 // Move moves a remote file or folder into destFolderSpec with an optional rename.
@@ -942,6 +996,35 @@ func (a *App) Audit(ctx context.Context, targetSpec string, maxItems int, refres
 		return nil, fmt.Errorf("audit target %s is a file, not a folder", targetSpec)
 	}
 	return organize.AuditSubtree(a.Store, acct.Name, resolved.File.ID, resolved.Path, maxItems)
+}
+
+// AuditAll runs a unified SQLite health & storage audit across all configured accounts.
+func (a *App) AuditAll(ctx context.Context, maxItems int, refresh bool) (*organize.PooledAuditReport, error) {
+	names := a.Config.SortedAccountNames()
+	if len(names) == 0 {
+		return nil, errors.New("no accounts configured; run `agentdrive auth login <name>`")
+	}
+	if refresh {
+		if _, err := a.Sync(ctx, "", true, false); err != nil {
+			return nil, err
+		}
+	}
+
+	scopes := make([]organize.AccountScope, 0, len(names))
+	for _, name := range names {
+		acct := a.Config.Accounts[name]
+		if st, err := a.Store.GetAccountState(acct.Name); err == nil && st == nil {
+			if _, err := a.Sync(ctx, acct.Name, false, true); err != nil {
+				return nil, err
+			}
+		}
+		scopes = append(scopes, organize.AccountScope{
+			Account:      acct.Name,
+			RootFolderID: acct.RootFolderID,
+			ScopePath:    "/",
+		})
+	}
+	return organize.AuditAll(a.Store, scopes, maxItems)
 }
 
 // ValidatePlan validates a declarative reorganisation plan against SQLite without touching Drive.

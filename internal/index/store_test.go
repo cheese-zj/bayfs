@@ -169,3 +169,84 @@ func TestRecursiveMarkTrashedAndNonBlockingWALSync(t *testing.T) {
 		t.Fatalf("slow incremental sync failed: %v", err)
 	}
 }
+
+func TestPurgeAccountAndListSubtreeDuplicateFolders(t *testing.T) {
+	ctx := context.Background()
+	store, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer store.Close()
+
+	fb1 := drive.NewFakeBackend("one@example.com", 1024*1024)
+	r1, _ := fb1.EnsureFolder(ctx, "root", "AgentDrive")
+	_, _ = fb1.UploadNew(ctx, r1.ID, "a.txt", "text/plain", strings.NewReader("alpha"))
+	if _, err := store.SyncAccount(ctx, "acct1", r1.ID, r1.Name, fb1, true); err != nil {
+		t.Fatal(err)
+	}
+
+	fb2 := drive.NewFakeBackend("two@example.com", 2*1024*1024)
+	r2, _ := fb2.EnsureFolder(ctx, "root", "AgentDrive")
+	_, _ = fb2.UploadNew(ctx, r2.ID, "b.txt", "text/plain", strings.NewReader("beta"))
+	if _, err := store.SyncAccount(ctx, "acct2", r2.ID, r2.Name, fb2, true); err != nil {
+		t.Fatal(err)
+	}
+
+	// Add two sibling folders with the exact same name under acct2's root, each containing a distinct file.
+	dupFldA := &drive.File{ID: "fld_dup_a", Name: "Projects", MimeType: drive.MimeFolder, Parents: []string{r2.ID}}
+	dupFldB := &drive.File{ID: "fld_dup_b", Name: "Projects", MimeType: drive.MimeFolder, Parents: []string{r2.ID}}
+	childA := &drive.File{ID: "fil_child_a", Name: "one.md", MimeType: "text/markdown", Size: 10, Parents: []string{dupFldA.ID}}
+	childB := &drive.File{ID: "fil_child_b", Name: "two.md", MimeType: "text/markdown", Size: 20, Parents: []string{dupFldB.ID}}
+	for _, f := range []*drive.File{dupFldA, dupFldB, childA, childB} {
+		if err := store.UpsertFile("acct2", f); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// ListSubtree must visit both duplicate-named sibling folders and both nested files without truncation.
+	sub, err := store.ListSubtree("acct2", r2.ID)
+	if err != nil {
+		t.Fatalf("ListSubtree: %v", err)
+	}
+	seenIDs := make(map[string]bool)
+	for _, it := range sub {
+		seenIDs[it.File.ID] = true
+	}
+	for _, wantID := range []string{"fld_dup_a", "fld_dup_b", "fil_child_a", "fil_child_b"} {
+		if !seenIDs[wantID] {
+			t.Fatalf("ListSubtree missing expected item %s; got %+v", wantID, seenIDs)
+		}
+	}
+
+	// PurgeAccount must delete files, file_parents, and accounts_state for acct1 only.
+	verBefore, _ := store.ChangeVersion()
+	deleted, err := store.PurgeAccount("acct1")
+	if err != nil {
+		t.Fatalf("PurgeAccount: %v", err)
+	}
+	if deleted < 2 { // My Drive + AgentDrive + a.txt
+		t.Fatalf("PurgeAccount deleted = %d; want >= 2", deleted)
+	}
+	verAfter, _ := store.ChangeVersion()
+	if verAfter <= verBefore {
+		t.Errorf("expected ChangeVersion localMod to advance after PurgeAccount")
+	}
+
+	if cnt, err := store.CountFiles("acct1"); err != nil || cnt != 0 {
+		t.Errorf("acct1 remaining files = %d (err=%v); want 0", cnt, err)
+	}
+	if st, err := store.GetAccountState("acct1"); err != nil || st != nil {
+		t.Errorf("acct1 state = %+v (err=%v); want nil", st, err)
+	}
+	if kids, err := store.ListChildrenAll("acct1", r1.ID); err != nil || len(kids) != 0 {
+		t.Errorf("acct1 remaining file_parents children = %d (err=%v); want 0", len(kids), err)
+	}
+
+	// acct2 must remain completely untouched.
+	if cnt, err := store.CountFiles("acct2"); err != nil || cnt == 0 {
+		t.Errorf("acct2 files unexpectedly affected: cnt=%d err=%v", cnt, err)
+	}
+	if st, err := store.GetAccountState("acct2"); err != nil || st == nil {
+		t.Errorf("acct2 state unexpectedly removed: st=%+v err=%v", st, err)
+	}
+}

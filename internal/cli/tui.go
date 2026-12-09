@@ -2,7 +2,6 @@ package cli
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,18 +16,17 @@ func newTuiCmd(st *rootState) *cobra.Command {
 		setupMode    bool
 		planPath     string
 		workspaceDir string
+		agentMode    bool
 	)
 
 	cmd := &cobra.Command{
 		Use:   "tui",
-		Short: "Launch the interactive terminal UI (Setup Wizard, Explorer, Treemap, Dedupe, Mount & Search)",
-		Long: `Launch the interactive terminal UI for Google Drive:
-  1 Explorer      — async previews, mkdir, upload, download, rename, move, trash, open
-  2 Treemap       — DaisyDisk-style visual storage map over instant SQLite metadata
-  3 Dedupe & Plan — select duplicates/empty folders, compile cleanup plans, apply & undo
-  4 Mount & Sync  — start/stop WebDAV or macOS File Provider mount + workspace diff/push
-  5 Search        — multi-account instant SQLite + remote full-text search with jump
-  6 Setup         — interactive Google Drive OAuth onboarding, live Downloads radar & MCP setup`,
+		Short: "Launch the Google Drive analytical and onboarding terminal UI",
+		Long: `Launch the interactive Google Drive analytical and onboarding terminal UI:
+  1 Overview        — pooled multi-account quota, Drive Health score, categories & staleness
+  2 Treemap         — uncapped visual storage map (Bytes vs Item Count) with mount reveal
+  3 Hygiene & Plans — 6-category audit triage, cleanup plans & Rollback Journal Picker
+  4 Setup & Health  — guided OAuth onboarding, auth doctor, mounts & live MCP readiness`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			entry, binPath, err := locateTUIEntry()
 			if err != nil {
@@ -59,6 +57,9 @@ func newTuiCmd(st *rootState) *cobra.Command {
 				}
 				args = append(args, "--workspace", workspaceDir)
 			}
+			if agentMode {
+				args = append(args, "--agent")
+			}
 
 			var c *exec.Cmd
 			if binPath != "" {
@@ -73,6 +74,9 @@ func newTuiCmd(st *rootState) *cobra.Command {
 			c.Stderr = os.Stderr
 			c.Env = append([]string(nil), os.Environ()...)
 			if selfExe, err := os.Executable(); err == nil {
+				if resolved, err := filepath.EvalSymlinks(selfExe); err == nil {
+					selfExe = resolved
+				}
 				c.Env = append(c.Env, "AGENTDRIVE_BIN="+selfExe)
 			}
 			if st.configDir != "" {
@@ -86,38 +90,75 @@ func newTuiCmd(st *rootState) *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&account, "account", "", "Initial account to select")
-	cmd.Flags().StringVar(&tab, "tab", "", "Initial tab: explorer, treemap, dedupe, mount, search, or setup")
+	cmd.Flags().StringVar(&tab, "tab", "", "Initial tab: overview, treemap, hygiene, or setup (legacy aliases such as explorer, dedupe, mount, and search are also accepted)")
 	cmd.Flags().BoolVar(&setupMode, "setup", false, "Open directly in the guided Google Drive onboarding studio")
-	cmd.Flags().StringVar(&planPath, "plan", "", "Optional reorganisation plan JSON to open in Dedupe & Plan")
-	cmd.Flags().StringVar(&workspaceDir, "workspace", "", "Optional local workspace directory to inspect in Mount & Sync")
+	cmd.Flags().StringVar(&planPath, "plan", "", "Optional reorganisation plan JSON to open in Hygiene")
+	cmd.Flags().StringVar(&workspaceDir, "workspace", "", "Optional local workspace directory to inspect")
+	cmd.Flags().BoolVar(&agentMode, "agent", false, "Enable the local TUI agent automation server (opt-in)")
 	return cmd
 }
 
 func locateTUIEntry() (tsEntry string, nativeBin string, err error) {
-	candidates := []string{}
-	if exe, e := os.Executable(); e == nil {
-		exeDir := filepath.Dir(exe)
-		candidates = append(candidates,
-			filepath.Join(exeDir, "agentdrive-tui"),
-			filepath.Join(exeDir, "..", "tui", "src", "index.ts"),
-		)
-	}
-	if wd, e := os.Getwd(); e == nil {
-		candidates = append(candidates,
-			filepath.Join(wd, "bin", "agentdrive-tui"),
-			filepath.Join(wd, "tui", "src", "index.ts"),
-		)
-	}
-	for _, c := range candidates {
-		if info, statErr := os.Stat(c); statErr == nil && !info.IsDir() {
-			if filepath.Ext(c) == ".ts" {
-				return c, "", nil
-			}
-			return "", c, nil
-		}
-	}
-	return "", "", errors.New("could not find tui/src/index.ts or bin/agentdrive-tui; run from the agentdrive repo or install tui dependencies (`npm --prefix tui install`)")
+	exe, _ := os.Executable()
+	wd, _ := os.Getwd()
+	return locateTUIEntryFrom(exe, wd, exec.LookPath)
 }
 
-// Keep fmt imported if needed for future diagnostics.
-var _ = fmt.Sprintf
+func locateTUIEntryFrom(exePath, wd string, lookPath func(string) (string, error)) (tsEntry string, nativeBin string, err error) {
+	var exeDirs []string
+	if exePath != "" {
+		resolvedExe := exePath
+		if r, err := filepath.EvalSymlinks(exePath); err == nil && r != "" {
+			resolvedExe = r
+		}
+		resolvedDir := filepath.Dir(resolvedExe)
+		exeDirs = append(exeDirs, resolvedDir)
+		if origDir := filepath.Dir(exePath); origDir != resolvedDir {
+			exeDirs = append(exeDirs, origDir)
+		}
+	}
+
+	// 1. Prefer a sibling native agentdrive-tui binary beside the executable.
+	for _, dir := range exeDirs {
+		candidate := filepath.Join(dir, "agentdrive-tui")
+		if isRegularFile(candidate) {
+			return "", candidate, nil
+		}
+	}
+
+	// 2. Fall back to agentdrive-tui discovered on PATH.
+	if lookPath != nil {
+		if pathBin, err := lookPath("agentdrive-tui"); err == nil && pathBin != "" && isRegularFile(pathBin) {
+			return "", pathBin, nil
+		}
+	}
+
+	// 3. Fall back to a locally built native binary in the working directory.
+	if wd != "" {
+		candidate := filepath.Join(wd, "bin", "agentdrive-tui")
+		if isRegularFile(candidate) {
+			return "", candidate, nil
+		}
+	}
+
+	// 4. Fall back to the TypeScript development entrypoint via Node.js.
+	var tsCandidates []string
+	for _, dir := range exeDirs {
+		tsCandidates = append(tsCandidates, filepath.Join(dir, "..", "tui", "src", "index.ts"))
+	}
+	if wd != "" {
+		tsCandidates = append(tsCandidates, filepath.Join(wd, "tui", "src", "index.ts"))
+	}
+	for _, candidate := range tsCandidates {
+		if isRegularFile(candidate) {
+			return candidate, "", nil
+		}
+	}
+
+	return "", "", errors.New("could not find the standalone agentdrive-tui binary or tui/src/index.ts; reinstall via `curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh` (which ships agentdrive-tui), or run `make build-tui` in the repository")
+}
+
+func isRegularFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}

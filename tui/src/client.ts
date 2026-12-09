@@ -1,11 +1,41 @@
 import { type ChildProcess, execFile, execFileSync, spawn } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { promisify } from "node:util"
 
-const execFileAsync = promisify(execFile)
+// Non-blocking execFile Promise wrapper.
+// Avoids util.promisify(execFile), which blocks synchronously in scriptc 0.5.2.
+function execFileAsync(
+  file: string,
+  args: readonly string[],
+  options: { env?: NodeJS.ProcessEnv; maxBuffer?: number },
+): Promise<{ stdout: string; stderr: string }> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    execFile(
+      file,
+      [...args],
+      {
+        env: options.env,
+        encoding: "utf8",
+        maxBuffer: options.maxBuffer ?? 32 * 1024 * 1024,
+      },
+      (err, stdout, stderr) => {
+        if (err) {
+          const enriched = err as Error & { stdout?: string; stderr?: string }
+          if (typeof stdout === "string") enriched.stdout = stdout
+          if (typeof stderr === "string") enriched.stderr = stderr
+          rejectPromise(enriched)
+          return
+        }
+        resolvePromise({
+          stdout: typeof stdout === "string" ? stdout : String(stdout ?? ""),
+          stderr: typeof stderr === "string" ? stderr : String(stderr ?? ""),
+        })
+      },
+    )
+  })
+}
 
 export interface AccountSummary {
   name: string
@@ -20,6 +50,8 @@ export interface AccountSummary {
   last_sync_at?: string
   quota_limit: number
   quota_usage: number
+  quota_drive_usage?: number
+  quota_trash_usage?: number
   quota_free: number
 }
 
@@ -38,12 +70,29 @@ export interface ListEntry {
 export interface TreeEntry {
   account: string
   id: string
+  parent_id?: string
   path: string
   name: string
   depth: number
   is_folder: boolean
   mime_type: string
   size: number
+}
+
+export interface StatResult {
+  account: string
+  id: string
+  name: string
+  path: string
+  mime_type: string
+  is_folder: boolean
+  size: number
+  md5?: string
+  modified_time?: string
+  web_view_link?: string
+  shared?: boolean
+  owned_by_me?: boolean
+  trashed?: boolean
 }
 
 export interface ReadResult {
@@ -89,7 +138,13 @@ export interface AuditFileRef {
   size: number
   md5?: string
   modified_time?: string
+  shared?: boolean
+  owned_by_me?: boolean
   hint?: string
+}
+
+export interface CrossAccountFileRef extends AuditFileRef {
+  account: string
 }
 
 export interface DuplicateGroup {
@@ -99,28 +154,99 @@ export interface DuplicateGroup {
   files: AuditFileRef[]
 }
 
+export interface CrossAccountDuplicateGroup {
+  md5: string
+  size: number
+  wasted_bytes: number
+  accounts: string[]
+  files: CrossAccountFileRef[]
+}
+
+export interface AgeBucket {
+  label: string
+  count: number
+  bytes: number
+}
+
+export interface CategoryStat {
+  count: number
+  bytes: number
+}
+
+export interface AuditSummary {
+  account: string
+  scope_path: string
+  total_files: number
+  total_folders: number
+  total_bytes: number
+  wasted_duplicate_bytes: number
+  duplicate_group_count: number
+  name_collision_count: number
+  root_loose_file_count: number
+  clutter_file_count: number
+  empty_folder_count: number
+  google_native_count: number
+  quota_limit?: number
+  quota_usage?: number
+  quota_drive_usage?: number
+  quota_trash_usage?: number
+  quota_other_usage?: number
+  last_sync_at?: string
+  stale_6m_count?: number
+  stale_6m_bytes?: number
+  stale_1y_count?: number
+  stale_1y_bytes?: number
+  stale_2y_count?: number
+  stale_2y_bytes?: number
+  shared_file_count?: number
+  shared_file_bytes?: number
+  owned_by_me_count?: number
+  owned_by_me_bytes?: number
+  shared_with_me_count?: number
+  shared_with_me_bytes?: number
+  orphan_file_count?: number
+  health_score?: number
+  health_grade?: string
+  health_notes?: string[]
+}
+
 export interface AuditReport {
-  summary: {
-    account: string
-    scope_path: string
-    total_files: number
-    total_folders: number
-    total_bytes: number
-    wasted_duplicate_bytes: number
-    duplicate_group_count: number
-    name_collision_count: number
-    root_loose_file_count: number
-    clutter_file_count: number
-    empty_folder_count: number
-    google_native_count: number
-  }
-  by_category: Record<string, { count: number; bytes: number }>
+  summary: AuditSummary
+  by_category: Record<string, CategoryStat>
+  age_buckets?: AgeBucket[]
   duplicate_groups?: DuplicateGroup[]
   name_collisions?: { path: string; files: AuditFileRef[] }[]
   root_loose_files?: AuditFileRef[]
   clutter_files?: AuditFileRef[]
   empty_folders?: AuditFileRef[]
   largest_files?: AuditFileRef[]
+  stale_largest?: AuditFileRef[]
+  shared_largest?: AuditFileRef[]
+}
+
+export interface PooledAuditReport {
+  total_accounts: number
+  total_files: number
+  total_folders: number
+  total_bytes: number
+  total_quota_limit: number
+  total_quota_usage: number
+  total_quota_drive_usage: number
+  total_quota_trash_usage: number
+  total_quota_other_usage: number
+  total_quota_free: number
+  total_wasted_duplicate_bytes: number
+  within_account_duplicate_groups: number
+  cross_account_duplicate_groups: number
+  combined_health_score: number
+  combined_health_grade: string
+  health_notes?: string[]
+  accounts: AuditSummary[]
+  by_category: Record<string, CategoryStat>
+  age_buckets: AgeBucket[]
+  cross_account_duplicates?: CrossAccountDuplicateGroup[]
+  largest_files?: CrossAccountFileRef[]
+  stale_largest?: CrossAccountFileRef[]
 }
 
 export interface PlanOperation {
@@ -201,23 +327,77 @@ export interface WorkspacePushResult {
   actions: { op: string; path: string; remote_id?: string; detail?: string }[]
 }
 
-export function resolveBinaryPath(): string {
-  if (process.env.AGENTDRIVE_BIN && existsSync(process.env.AGENTDRIVE_BIN)) {
-    return process.env.AGENTDRIVE_BIN
-  }
-  const here = dirname(fileURLToPath(import.meta.url))
-  const localBin = resolve(here, "../../bin/agentdrive")
-  if (existsSync(localBin)) {
-    return localBin
-  }
-  return "agentdrive"
+export interface WebDAVMountInfo {
+  mount_point: string
+  source: string
+  fs_type: string
 }
 
-function cleanError(err: unknown): Error {
-  const e = err as { stderr?: string; stdout?: string; message?: string }
-  const msg = (e.stderr || e.message || String(err)).trim()
-  const firstLine = msg.replace(/^error:\s*/i, "").split("\n")[0] ?? msg
-  return new Error(firstLine)
+export interface NativeFPDomain {
+  id: string
+  display_name: string
+  user_enabled?: boolean
+  is_disconnected?: boolean
+  url?: string
+}
+
+export interface NativeFPStatus {
+  supported: boolean
+  installed: boolean
+  app_path?: string
+  cloud_storage_dir?: string
+  domains: NativeFPDomain[]
+  error?: string
+}
+
+export interface MountStatusResponse {
+  os: string
+  webdav_mounts: WebDAVMountInfo[]
+  native_file_provider: NativeFPStatus
+}
+
+export interface DoctorCheck {
+  item: string
+  status: "ok" | "warn" | "error" | string
+  detail: string
+}
+
+export interface AuthDoctorReport {
+  cli_version: string
+  binary_path: string
+  on_path: boolean
+  native_fp_installed: boolean
+  config_dir: string
+  index_db: string
+  mock_mode: boolean
+  verified: boolean
+  checks: DoctorCheck[]
+}
+
+export interface AccountDefaultResult {
+  account: string
+  default_account: string
+}
+
+export interface AccountAccessResult {
+  account: string
+  mode: string
+  access: "rw" | "ro"
+}
+
+export interface AccountRemoveResult {
+  removed: boolean
+  account: string
+  default_account?: string
+  purged_files: number
+}
+
+export interface MCPProbeResult {
+  ok: boolean
+  serverName?: string
+  serverVersion?: string
+  toolCount: number
+  error?: string
 }
 
 export interface AuthClientEntry {
@@ -250,6 +430,40 @@ export interface AuthScanResult {
   }
 }
 
+export function resolveBinaryPath(): string {
+  if (process.env.AGENTDRIVE_BIN && existsSync(process.env.AGENTDRIVE_BIN)) {
+    return process.env.AGENTDRIVE_BIN
+  }
+  // When running as compiled native `agentdrive-tui`, prefer sibling `agentdrive` beside `process.execPath`.
+  if (process.execPath) {
+    const siblingBin = join(dirname(process.execPath), "agentdrive")
+    if (existsSync(siblingBin)) {
+      return siblingBin
+    }
+  }
+  try {
+    const here = dirname(fileURLToPath(import.meta.url))
+    const localBin = resolve(here, "../../bin/agentdrive")
+    if (existsSync(localBin)) {
+      return localBin
+    }
+  } catch {
+    // ignore when import.meta.url is not a file URL
+  }
+  return "agentdrive"
+}
+
+function cleanError(err: unknown): Error {
+  const e = err as { stderr?: string; stdout?: string; message?: string }
+  const msg = (e.stderr || e.message || String(err)).trim()
+  const firstLine = msg.replace(/^error:\s*/i, "").split("\n")[0] ?? msg
+  return new Error(firstLine)
+}
+
+function parseJSONSafe<T>(raw: string): T {
+  return JSON.parse(raw) as T
+}
+
 export class AgentDriveClient {
   readonly bin: string
   env: NodeJS.ProcessEnv
@@ -266,54 +480,61 @@ export class AgentDriveClient {
     this.previewCache.clear()
   }
 
-  // Synchronous helper strictly for fast local SQLite reads (<10ms).
+  // Synchronous helper strictly for fast local SQLite reads or deterministic headless test boot.
   private execLocalJSON<T>(args: string[]): T {
     try {
       const out = execFileSync(this.bin, [...args, "--json"], {
         env: this.env,
         encoding: "utf8",
-        maxBuffer: 16 * 1024 * 1024,
+        maxBuffer: 32 * 1024 * 1024,
         stdio: ["ignore", "pipe", "pipe"],
       })
-      return JSON.parse(out) as T
+      return parseJSONSafe<T>(out)
     } catch (err) {
       throw cleanError(err)
     }
   }
 
-  // Async non-blocking helper for network/Drive API calls so the TUI never freezes.
+  // Async non-blocking helper so the TUI frame loop and input never freeze.
   private async execAsyncJSON<T>(args: string[]): Promise<T> {
     try {
       const { stdout } = await execFileAsync(this.bin, [...args, "--json"], {
         env: this.env,
-        encoding: "utf8",
-        maxBuffer: 16 * 1024 * 1024,
+        maxBuffer: 32 * 1024 * 1024,
       })
-      return JSON.parse(stdout) as T
+      return parseJSONSafe<T>(stdout)
     } catch (err) {
       throw cleanError(err)
     }
   }
 
-  // --- Instant local SQLite queries ---
+  // --- Synchronous local SQLite helpers (fast boot & deterministic tests) ---
   accounts(): AccountSummary[] {
-    return this.execLocalJSON<AccountSummary[]>(["accounts"])
+    const res = this.execLocalJSON<AccountSummary[] | null>(["accounts"])
+    return res ?? []
   }
 
   ls(target: string, limit = 500): ListEntry[] {
-    return this.execLocalJSON<ListEntry[]>(["ls", target, "--limit", String(limit)])
+    const res = this.execLocalJSON<ListEntry[] | null>(["ls", target, "--limit", String(limit)])
+    return res ?? []
   }
 
-  tree(target: string, limit = 5000): TreeEntry[] {
-    return this.execLocalJSON<TreeEntry[]>(["tree", target, "--limit", String(limit)])
+  tree(target: string, limit = 0): TreeEntry[] {
+    const res = this.execLocalJSON<TreeEntry[] | null>(["tree", target, "--limit", String(limit)])
+    return res ?? []
   }
 
-  audit(target: string, maxItems = 100): AuditReport {
+  audit(target: string, maxItems = 200): AuditReport {
     return this.execLocalJSON<AuditReport>(["audit", target, "--max-items", String(maxItems)])
   }
 
-  searchLocal(query: string, limit = 50): SearchHit[] {
-    return this.execLocalJSON<SearchHit[]>(["search", query, "--all", "--local", "--limit", String(limit)])
+  auditAll(maxItems = 200): PooledAuditReport {
+    return this.execLocalJSON<PooledAuditReport>(["audit", "--all", "--max-items", String(maxItems)])
+  }
+
+  searchLocal(query: string, limit = 100): SearchHit[] {
+    const res = this.execLocalJSON<SearchHit[] | null>(["search", query, "--all", "--local", "--limit", String(limit)])
+    return res ?? []
   }
 
   loadPlanFile(planPath: string): PlanDoc {
@@ -327,31 +548,25 @@ export class AgentDriveClient {
 
   planValidate(planPath: string): ValidationReport {
     try {
-      return this.execLocalJSON<ValidationReport>(["plan", "validate", planPath])
+      const out = execFileSync(this.bin, ["plan", "validate", planPath, "--json"], {
+        env: this.env,
+        encoding: "utf8",
+        maxBuffer: 16 * 1024 * 1024,
+        stdio: ["ignore", "pipe", "pipe"],
+      })
+      return parseJSONSafe<ValidationReport>(out)
     } catch (err: unknown) {
-      const stdout = (err as { stdout?: string })?.stdout
-      if (stdout && stdout.trim().startsWith("{")) {
-        return JSON.parse(stdout) as ValidationReport
+      const stdout = (err as { stdout?: string })?.stdout ?? ""
+      if (stdout.trim().startsWith("{")) {
+        return parseJSONSafe<ValidationReport>(stdout)
       }
-      // Fallback: run raw to inspect stdout JSON on exit code 1.
-      try {
-        execFileSync(this.bin, ["plan", "validate", planPath, "--json"], {
-          env: this.env,
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "pipe"],
-        })
-      } catch (rawErr) {
-        const out = (rawErr as { stdout?: string })?.stdout ?? ""
-        if (out.trim().startsWith("{")) {
-          return JSON.parse(out) as ValidationReport
-        }
-      }
-      throw err
+      throw cleanError(err)
     }
   }
 
   planJournals(): string[] {
-    return this.execLocalJSON<string[]>(["plan", "journals"])
+    const res = this.execLocalJSON<string[] | null>(["plan", "journals"])
+    return res ?? []
   }
 
   workspaceStatus(dir: string): WorkspaceStatusResponse {
@@ -359,10 +574,112 @@ export class AgentDriveClient {
   }
 
   workspaceDiff(dir: string): WorkspaceDiffEntry[] {
-    return this.execLocalJSON<WorkspaceDiffEntry[]>(["workspace", "diff", "--dir", dir]) ?? []
+    const res = this.execLocalJSON<WorkspaceDiffEntry[] | null>(["workspace", "diff", "--dir", dir])
+    return res ?? []
   }
 
-  // --- Non-blocking async Drive operations ---
+  // --- Non-blocking async queries & operations ---
+  async accountsAsync(): Promise<AccountSummary[]> {
+    const res = await this.execAsyncJSON<AccountSummary[] | null>(["accounts"])
+    return res ?? []
+  }
+
+  async treeAsync(target: string, limit = 0): Promise<TreeEntry[]> {
+    const res = await this.execAsyncJSON<TreeEntry[] | null>(["tree", target, "--limit", String(limit)])
+    return res ?? []
+  }
+
+  async auditAsync(target: string, maxItems = 200, refresh = false): Promise<AuditReport> {
+    const args = ["audit", target, "--max-items", String(maxItems)]
+    if (refresh) args.push("--refresh")
+    return this.execAsyncJSON<AuditReport>(args)
+  }
+
+  async auditAllAsync(maxItems = 200, refresh = false): Promise<PooledAuditReport> {
+    const args = ["audit", "--all", "--max-items", String(maxItems)]
+    if (refresh) args.push("--refresh")
+    return this.execAsyncJSON<PooledAuditReport>(args)
+  }
+
+  async statAsync(target: string): Promise<StatResult> {
+    interface RawStatEnvelope {
+      account?: string
+      path?: string
+      file?: {
+        id: string
+        name: string
+        mime_type: string
+        size?: number
+        md5?: string
+        modified_time?: string
+        web_view_link?: string
+        shared?: boolean
+        owned_by_me?: boolean
+        trashed?: boolean
+      }
+      id?: string
+      name?: string
+      mime_type?: string
+      is_folder?: boolean
+      size?: number
+      md5?: string
+      modified_time?: string
+      web_view_link?: string
+      shared?: boolean
+      owned_by_me?: boolean
+      trashed?: boolean
+    }
+    const raw = await this.execAsyncJSON<RawStatEnvelope>(["stat", target])
+    const f = raw.file
+    const mimeType = f?.mime_type ?? raw.mime_type ?? ""
+    return {
+      account: raw.account ?? "",
+      id: f?.id ?? raw.id ?? "",
+      name: f?.name ?? raw.name ?? "",
+      path: raw.path ?? "",
+      mime_type: mimeType,
+      is_folder: raw.is_folder ?? mimeType === "application/vnd.google-apps.folder",
+      size: f?.size ?? raw.size ?? 0,
+      md5: f?.md5 ?? raw.md5,
+      modified_time: f?.modified_time ?? raw.modified_time,
+      web_view_link: f?.web_view_link ?? raw.web_view_link,
+      shared: f?.shared ?? raw.shared,
+      owned_by_me: f?.owned_by_me ?? raw.owned_by_me,
+      trashed: f?.trashed ?? raw.trashed,
+    }
+  }
+
+  async searchLocalAsync(query: string, limit = 100): Promise<SearchHit[]> {
+    const res = await this.execAsyncJSON<SearchHit[] | null>(["search", query, "--all", "--local", "--limit", String(limit)])
+    return res ?? []
+  }
+
+  async searchRemoteAsync(query: string, limit = 50): Promise<SearchHit[]> {
+    const res = await this.execAsyncJSON<SearchHit[] | null>(["search", query, "--all", "--limit", String(limit)])
+    return res ?? []
+  }
+
+  async planValidateAsync(planPath: string): Promise<ValidationReport> {
+    try {
+      const { stdout } = await execFileAsync(this.bin, ["plan", "validate", planPath, "--json"], {
+        env: this.env,
+        maxBuffer: 16 * 1024 * 1024,
+      })
+      return parseJSONSafe<ValidationReport>(stdout)
+    } catch (err: unknown) {
+      const stdout = (err as { stdout?: string })?.stdout ?? ""
+      if (stdout.trim().startsWith("{")) {
+        return parseJSONSafe<ValidationReport>(stdout)
+      }
+      throw cleanError(err)
+    }
+  }
+
+  async planJournalsAsync(): Promise<string[]> {
+    const res = await this.execAsyncJSON<string[] | null>(["plan", "journals"])
+    return res ?? []
+  }
+
   cachedPreview(cacheKey: string): ReadResult | undefined {
     return this.previewCache.get(cacheKey)
   }
@@ -379,13 +696,18 @@ export class AgentDriveClient {
     return res
   }
 
-  async searchRemoteAsync(query: string, limit = 50): Promise<SearchHit[]> {
-    return this.execAsyncJSON<SearchHit[]>(["search", query, "--all", "--limit", String(limit)])
+  async syncAsync(account: string, full = false): Promise<unknown> {
+    this.previewCache.clear()
+    const args = ["sync", account]
+    if (full) args.push("--full")
+    return this.execAsyncJSON(args)
   }
 
-  async syncAsync(account: string): Promise<unknown> {
+  async syncAllAsync(full = false): Promise<unknown> {
     this.previewCache.clear()
-    return this.execAsyncJSON(["sync", account])
+    const args = ["sync", "--all"]
+    if (full) args.push("--full")
+    return this.execAsyncJSON(args)
   }
 
   async mkdirAsync(target: string): Promise<{ account: string; path: string; id: string }> {
@@ -440,7 +762,141 @@ export class AgentDriveClient {
     return this.execAsyncJSON<WorkspacePushResult>(args)
   }
 
-  // Synchronous variants used only for deterministic headless tests when needed.
+  // --- Mount status, Health/Doctor, Account Management & MCP Probe ---
+  async mountStatusAsync(): Promise<MountStatusResponse> {
+    return this.execAsyncJSON<MountStatusResponse>(["mount", "status"])
+  }
+
+  async nativeRemoveAsync(account?: string): Promise<{ removed: string[]; app_path?: string }> {
+    const args = ["mount", "native-remove"]
+    if (account && account.trim()) {
+      args.push(account.trim())
+    } else {
+      args.push("--all")
+    }
+    return this.execAsyncJSON<{ removed: string[]; app_path?: string }>(args)
+  }
+
+  async authDoctorAsync(verify = false): Promise<AuthDoctorReport> {
+    const args = ["auth", "doctor"]
+    if (verify) args.push("--verify")
+    return this.execAsyncJSON<AuthDoctorReport>(args)
+  }
+
+  async setDefaultAccountAsync(account: string): Promise<AccountDefaultResult> {
+    return this.execAsyncJSON<AccountDefaultResult>(["account", "set-default", account])
+  }
+
+  async setAccountAccessAsync(account: string, access: "rw" | "ro"): Promise<AccountAccessResult> {
+    return this.execAsyncJSON<AccountAccessResult>(["account", "set-access", account, access])
+  }
+
+  async removeAccountAsync(account: string): Promise<AccountRemoveResult> {
+    return this.execAsyncJSON<AccountRemoveResult>(["account", "remove", account])
+  }
+
+  async probeMCPAsync(): Promise<MCPProbeResult> {
+    return new Promise<MCPProbeResult>((resolveProbe) => {
+      const child = spawn(this.bin, ["mcp"], {
+        env: this.env,
+        stdio: ["pipe", "pipe", "pipe"],
+      })
+      let stdout = ""
+      let stderr = ""
+      let settled = false
+
+      const finish = (res: MCPProbeResult) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        try {
+          child.kill("SIGTERM")
+        } catch {
+          // ignore
+        }
+        resolveProbe(res)
+      }
+
+      const timer = setTimeout(() => {
+        finish({ ok: false, toolCount: 0, error: "MCP server probe timed out (4s)" })
+      }, 4000)
+
+      let serverName: string | undefined
+      let serverVersion: string | undefined
+
+      const handleLine = (line: string) => {
+        const trimmed = line.trim()
+        if (!trimmed.startsWith("{")) return
+        try {
+          const msg = JSON.parse(trimmed) as {
+            id?: number
+            result?: {
+              serverInfo?: { name?: string; version?: string }
+              tools?: unknown[]
+            }
+            error?: { message?: string }
+          }
+          if (msg.id === 1 && msg.result) {
+            serverName = msg.result.serverInfo?.name
+            serverVersion = msg.result.serverInfo?.version
+          } else if (msg.id === 2 && msg.result) {
+            const tools = Array.isArray(msg.result.tools) ? msg.result.tools.length : 0
+            finish({ ok: true, serverName, serverVersion, toolCount: tools })
+          } else if (msg.error) {
+            finish({ ok: false, toolCount: 0, error: msg.error.message ?? "MCP error" })
+          }
+        } catch {
+          // ignore non-JSON log lines
+        }
+      }
+
+      child.stdout?.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString("utf8")
+        const lines = stdout.split("\n")
+        stdout = lines.pop() ?? ""
+        for (const l of lines) handleLine(l)
+      })
+
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString("utf8")
+      })
+
+      child.on("error", (err) => {
+        finish({ ok: false, toolCount: 0, error: err.message })
+      })
+
+      child.on("exit", (code) => {
+        if (!settled) {
+          finish({
+            ok: false,
+            toolCount: 0,
+            error: stderr.trim().split("\n")[0] || `MCP exited with code ${code ?? -1}`,
+          })
+        }
+      })
+
+      const initReq = JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2024-11-05",
+          capabilities: {},
+          clientInfo: { name: "agentdrive-tui-probe", version: "0.2.0" },
+        },
+      })
+      const listReq = JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/list",
+        params: {},
+      })
+      child.stdin?.write(`${initReq}\n${listReq}\n`)
+      child.stdin?.end()
+    })
+  }
+
+  // Synchronous variants kept for deterministic tests when needed.
   mkdirSync(target: string): { account: string; path: string; id: string } {
     return this.execLocalJSON(["mkdir", target])
   }
@@ -479,10 +935,38 @@ export class AgentDriveClient {
     return true
   }
 
+  /**
+   * Resolves a remote account + path to an existing local mounted path (macOS File Provider or WebDAV)
+   * if mounted, or returns null when not currently mounted.
+   */
+  resolveMountedPath(account: string, remotePath: string, status: MountStatusResponse | null): string | null {
+    if (!status) return null
+    const rel = remotePath.replace(/^\/+/, "")
+    // 1. Prefer macOS native File Provider domain URL when available.
+    const domain = status.native_file_provider.domains.find(
+      (d) => d.id === account || d.display_name === account,
+    )
+    if (domain?.url) {
+      const candidate = rel ? join(domain.url, rel) : domain.url
+      if (existsSync(candidate)) return candidate
+      if (existsSync(domain.url)) return domain.url
+    }
+    // 2. Fallback to active WebDAV mount points (single-account or multi-account `<mountPoint>/<account>/<rel>`).
+    for (const m of status.webdav_mounts) {
+      const multi = rel ? join(m.mount_point, account, rel) : join(m.mount_point, account)
+      if (existsSync(multi)) return multi
+      const single = rel ? join(m.mount_point, rel) : m.mount_point
+      if (existsSync(single)) return single
+    }
+    return null
+  }
+
   async openLocalFileAsync(remoteTarget: string, fallbackName: string): Promise<DownloadResult> {
-    const dir = join(tmpdir(), "agentdrive-open")
+    const safeTag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+    const dir = join(tmpdir(), "agentdrive-open", safeTag)
     mkdirSync(dir, { recursive: true })
-    const res = await this.downloadAsync(remoteTarget, dir)
+    const dest = fallbackName.trim() ? join(dir, basename(fallbackName.trim())) : dir
+    const res = await this.downloadAsync(remoteTarget, dest)
     this.openExternal(res.local_path)
     return res
   }
@@ -514,6 +998,12 @@ export class AgentDriveClient {
 }
 
 export type LoginState = "idle" | "running" | "success" | "error"
+
+export interface LoginOptions {
+  rootFolder?: string
+  clientName?: string
+  noBrowser?: boolean
+}
 
 /**
  * Supervises `agentdrive auth login <account> --mode <mode>` asynchronously so the TUI
@@ -555,7 +1045,12 @@ export class LoginController {
     this.onUpdate()
   }
 
-  start(accountName: string, mode: "agent-disk" | "readonly" | "full", onDone: (ok: boolean, detail: string) => void): void {
+  start(
+    accountName: string,
+    mode: "agent-disk" | "readonly" | "full",
+    onDone: (ok: boolean, detail: string) => void,
+    options: LoginOptions = {},
+  ): void {
     if (this.isRunning()) return
     this.accountName = accountName
     this.mode = mode
@@ -565,6 +1060,15 @@ export class LoginController {
     this.logs = [`Launching OAuth PKCE flow for "${accountName}" (${mode})...`]
 
     const args = ["auth", "login", accountName, "--mode", mode]
+    if (mode === "agent-disk" && options.rootFolder && options.rootFolder.trim()) {
+      args.push("--root-folder", options.rootFolder.trim())
+    }
+    if (options.clientName && options.clientName.trim()) {
+      args.push("--client", options.clientName.trim())
+    }
+    if (options.noBrowser) {
+      args.push("--no-browser")
+    }
     const child = spawn(this.bin, args, { env: this.getEnv(), stdio: ["ignore", "pipe", "pipe"] })
     this.proc = child
 
@@ -619,7 +1123,7 @@ export class LoginController {
 }
 
 export interface MountConfig {
-  account: string // "" when all=true
+  account: string
   all: boolean
   native: boolean
   addr: string
@@ -628,7 +1132,6 @@ export interface MountConfig {
   blockStorms: boolean
 }
 
-// MountController spawns and supervises `agentdrive mount` with live log streaming & clean unmount.
 export class MountController {
   private proc: ChildProcess | null = null
   private logs: string[] = []

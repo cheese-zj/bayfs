@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -265,10 +266,118 @@ On Linux, pass --mount-point or mount directly via GVfs (gio mount dav://127.0.0
 	cmd.Flags().IntVar(&stormLimit, "storm-limit", 40, "Remote file downloads per 10s window before logging a search-storm warning")
 	cmd.Flags().BoolVar(&blockStorms, "block-storms", false, "Reject remote reads with 429 when storm-limit is exceeded")
 	cmd.Flags().BoolVar(&openFinder, "open", false, "Open the mounted directory or URL in Finder (macOS) or file manager (Linux)")
+	cmd.AddCommand(newMountStatusCmd(st))
 	for _, sub := range newMountNativeSubcmds(st) {
 		cmd.AddCommand(sub)
 	}
 	return cmd
+}
+
+// WebDAVMountInfo describes one detected active WebDAV mount.
+type WebDAVMountInfo struct {
+	MountPoint string `json:"mount_point"`
+	Source     string `json:"source"`
+	FSType     string `json:"fs_type"`
+}
+
+// NativeDomainStatus describes one registered macOS File Provider domain.
+type NativeDomainStatus struct {
+	ID             string `json:"id"`
+	DisplayName    string `json:"display_name"`
+	UserEnabled    bool   `json:"user_enabled"`
+	IsDisconnected bool   `json:"is_disconnected"`
+	URL            string `json:"url"`
+}
+
+// NativeFileProviderStatus summarises macOS File Provider support, installation, and domains.
+type NativeFileProviderStatus struct {
+	Supported       bool                 `json:"supported"`
+	Installed       bool                 `json:"installed"`
+	AppPath         string               `json:"app_path,omitempty"`
+	CloudStorageDir string               `json:"cloud_storage_dir,omitempty"`
+	Domains         []NativeDomainStatus `json:"domains"`
+	Error           string               `json:"error,omitempty"`
+}
+
+// MountStatusReport summarises active WebDAV mounts and native File Provider state.
+type MountStatusReport struct {
+	OS                 string                   `json:"os"`
+	WebDAVMounts       []WebDAVMountInfo        `json:"webdav_mounts"`
+	NativeFileProvider NativeFileProviderStatus `json:"native_file_provider"`
+}
+
+func newMountStatusCmd(st *rootState) *cobra.Command {
+	return &cobra.Command{
+		Use:   "status",
+		Short: "Inspect active agentdrive WebDAV mounts and macOS File Provider status",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := runContext(cmd)
+			mounts := listActiveWebDAVMounts(ctx)
+			if mounts == nil {
+				mounts = []WebDAVMountInfo{}
+			}
+			nativeStatus, nativeErr := queryNativeFileProviderStatus(ctx)
+			if nativeStatus.Domains == nil {
+				nativeStatus.Domains = []NativeDomainStatus{}
+			}
+			if nativeErr != nil && nativeStatus.Error == "" {
+				nativeStatus.Error = nativeErr.Error()
+			}
+
+			rep := MountStatusReport{
+				OS:                 runtime.GOOS,
+				WebDAVMounts:       mounts,
+				NativeFileProvider: nativeStatus,
+			}
+			if st.jsonOut {
+				return st.printJSON(cmd.OutOrStdout(), rep)
+			}
+
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "Mount Status (%s)\n", rep.OS)
+			fmt.Fprintln(out, "==============================")
+			if len(rep.WebDAVMounts) == 0 {
+				fmt.Fprintln(out, "WebDAV Mounts: none active")
+			} else {
+				fmt.Fprintf(out, "WebDAV Mounts (%d active):\n", len(rep.WebDAVMounts))
+				tw := newTabWriter(out)
+				fmt.Fprintln(tw, "MOUNT POINT\tSOURCE\tTYPE")
+				for _, m := range rep.WebDAVMounts {
+					fmt.Fprintf(tw, "%s\t%s\t%s\n", m.MountPoint, m.Source, m.FSType)
+				}
+				_ = tw.Flush()
+			}
+
+			fmt.Fprintln(out, "")
+			if !rep.NativeFileProvider.Supported {
+				fmt.Fprintln(out, "Native File Provider: not supported on this OS")
+				return nil
+			}
+			fmt.Fprintln(out, "macOS File Provider:")
+			installedLabel := "no"
+			if rep.NativeFileProvider.Installed {
+				installedLabel = "yes"
+			}
+			fmt.Fprintf(out, "  Installed:     %s (%s)\n", installedLabel, rep.NativeFileProvider.AppPath)
+			if rep.NativeFileProvider.CloudStorageDir != "" {
+				fmt.Fprintf(out, "  CloudStorage:  %s\n", rep.NativeFileProvider.CloudStorageDir)
+			}
+			if rep.NativeFileProvider.Error != "" {
+				fmt.Fprintf(out, "  Warning:       %s\n", rep.NativeFileProvider.Error)
+			}
+			if len(rep.NativeFileProvider.Domains) == 0 {
+				fmt.Fprintln(out, "  Domains:       0 registered")
+				return nil
+			}
+			fmt.Fprintf(out, "  Domains (%d registered):\n", len(rep.NativeFileProvider.Domains))
+			tw := newTabWriter(out)
+			fmt.Fprintln(tw, "  DOMAIN\tDISPLAY\tENABLED\tPATH")
+			for _, d := range rep.NativeFileProvider.Domains {
+				fmt.Fprintf(tw, "  %s\t%s\t%v\t%s\n", d.ID, d.DisplayName, d.UserEnabled, d.URL)
+			}
+			return tw.Flush()
+		},
+	}
 }
 
 func expandTilde(p string) string {

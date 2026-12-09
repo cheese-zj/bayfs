@@ -147,7 +147,7 @@ func newTreeCmd(st *rootState) *cobra.Command {
 		},
 	}
 	cmd.Flags().IntVar(&maxDepth, "depth", 0, "Maximum recursion depth (0 = unlimited)")
-	cmd.Flags().IntVar(&limit, "limit", 500, "Maximum entries to return")
+	cmd.Flags().IntVar(&limit, "limit", 500, "Maximum entries to return (0 = unlimited)")
 	return cmd
 }
 

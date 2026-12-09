@@ -114,9 +114,17 @@ main() {
 
   mkdir -p "$target_dir"
   chmod 0755 "${tmpdir}/agentdrive"
-  mv "${tmpdir}/agentdrive" "${target_dir}/agentdrive"
+  mv -f "${tmpdir}/agentdrive" "${target_dir}/agentdrive"
 
-  say "Installed agentdrive to ${target_dir}/agentdrive"
+  if [ -f "${tmpdir}/agentdrive-tui" ]; then
+    chmod 0755 "${tmpdir}/agentdrive-tui"
+    mv -f "${tmpdir}/agentdrive-tui" "${target_dir}/agentdrive-tui"
+    say "Installed agentdrive CLI and standalone TUI to ${target_dir}:"
+    say "  ${target_dir}/agentdrive"
+    say "  ${target_dir}/agentdrive-tui"
+  else
+    say "Installed agentdrive CLI to ${target_dir}/agentdrive"
+  fi
   "${target_dir}/agentdrive" version || true
 
   case ":${PATH:-}:" in
@@ -130,9 +138,9 @@ main() {
 
   say ""
   say "Next steps:"
-  say "  agentdrive auth setup    # guided ~2 min Google Drive OAuth setup"
-  say "  agentdrive tui           # launch interactive terminal UI"
-  say "  agentdrive mcp           # start 18-tool stdio MCP server"
+  say "  agentdrive tui --setup   # guided Google Drive OAuth & onboarding studio"
+  say "  agentdrive mcp           # start the stdio MCP server for AI agents"
+  say "  agentdrive mount --all   # mount your configured Google Drive accounts"
 }
 
 main "$@"

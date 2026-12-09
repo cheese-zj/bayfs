@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"net/url"
@@ -32,6 +33,85 @@ func isInLinuxMountTable(mountPoint string) bool {
 		return parseProcMounts(f, mountPoint)
 	}
 	return false
+}
+
+func listActiveWebDAVMounts(ctx context.Context) []WebDAVMountInfo {
+	mounts := []WebDAVMountInfo{}
+	seen := make(map[string]bool)
+	addMount := func(m WebDAVMountInfo) {
+		key := m.MountPoint + "|" + m.Source
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		mounts = append(mounts, m)
+	}
+
+	if f, err := os.Open("/proc/self/mountinfo"); err == nil {
+		for _, m := range parseLinuxWebDAVMountinfo(f) {
+			addMount(m)
+		}
+		_ = f.Close()
+	} else if f, err := os.Open("/proc/mounts"); err == nil {
+		for _, m := range parseLinuxWebDAVMounts(f) {
+			addMount(m)
+		}
+		_ = f.Close()
+	}
+
+	// Detect local GVfs WebDAV mount directories (e.g. $XDG_RUNTIME_DIR/gvfs/dav:host=127.0.0.1,port=8787).
+	var gvfsRoots []string
+	if xdgRuntime := strings.TrimSpace(os.Getenv("XDG_RUNTIME_DIR")); xdgRuntime != "" {
+		gvfsRoots = append(gvfsRoots, filepath.Join(xdgRuntime, "gvfs"))
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		gvfsRoots = append(gvfsRoots, filepath.Join(home, ".gvfs"))
+	}
+	for _, root := range gvfsRoots {
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() && isLoopbackWebDAVSource(e.Name()) {
+				addMount(WebDAVMountInfo{
+					MountPoint: filepath.Join(root, e.Name()),
+					Source:     e.Name(),
+					FSType:     "gvfs-dav",
+				})
+			}
+		}
+	}
+
+	// Query `gio mount -l` when a D-Bus session is available.
+	if gioPath, err := exec.LookPath("gio"); err == nil && os.Getenv("DBUS_SESSION_BUS_ADDRESS") != "" {
+		cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		out, err := exec.CommandContext(cctx, gioPath, "mount", "-l").Output()
+		cancel()
+		if err == nil {
+			for _, m := range parseGioMountList(bytes.NewReader(out)) {
+				httpSrc := strings.Replace(m.Source, "davs://", "https://", 1)
+				httpSrc = strings.Replace(httpSrc, "dav://", "http://", 1)
+				if gvfsPath := findGVfsMountPath(httpSrc); gvfsPath != "" {
+					// Avoid duplicate if already added from gvfs directory scan.
+					already := false
+					for _, existing := range mounts {
+						if existing.MountPoint == gvfsPath {
+							already = true
+							break
+						}
+					}
+					if already {
+						continue
+					}
+					m.MountPoint = gvfsPath
+				}
+				addMount(m)
+			}
+		}
+	}
+
+	return mounts
 }
 
 func hasLinuxDesktopSession() bool {

@@ -328,6 +328,36 @@ func (s *Store) MarkTrashed(account, id string) error {
 	return err
 }
 
+// PurgeAccount deletes all indexed metadata and sync state for an account in one transaction,
+// returning the number of deleted rows from the files table.
+func (s *Store) PurgeAccount(account string) (int64, error) {
+	tx, err := s.writeDB.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM file_parents WHERE account = ?`, account); err != nil {
+		return 0, err
+	}
+	res, err := tx.Exec(`DELETE FROM files WHERE account = ?`, account)
+	if err != nil {
+		return 0, err
+	}
+	deletedFiles, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(`DELETE FROM accounts_state WHERE account = ?`, account); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	s.localMod.Add(1)
+	return deletedFiles, nil
+}
+
 // GetAccountState loads the sync state for an account. Returns nil, nil if not synced yet.
 func (s *Store) GetAccountState(account string) (*AccountState, error) {
 	row := s.readDB.QueryRow(`
@@ -359,6 +389,25 @@ func (s *Store) CountFiles(account string) (int, error) {
 	var n int
 	err := s.readDB.QueryRow(`SELECT COUNT(*) FROM files WHERE account = ? AND trashed = 0`, account).Scan(&n)
 	return n, err
+}
+
+// ListNonTrashedIDs returns all distinct non-trashed item IDs indexed for an account.
+func (s *Store) ListNonTrashedIDs(account string) ([]string, error) {
+	rows, err := s.readDB.Query(`SELECT id FROM files WHERE account = ? AND trashed = 0`, account)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 type rowScanner interface {
@@ -413,8 +462,8 @@ func (s *Store) ListChildren(account, parentID string, includeTrashed bool, limi
 	}
 	query := `
 		SELECT ` + fileSelectCols + `
-		FROM files f
-		INNER JOIN file_parents fp ON fp.account = f.account AND fp.file_id = f.id
+		FROM file_parents fp
+		CROSS JOIN files f ON f.account = fp.account AND f.id = fp.file_id
 		WHERE fp.account = ? AND fp.parent_id = ?
 	`
 	if !includeTrashed {
@@ -444,8 +493,8 @@ func (s *Store) ListChildren(account, parentID string, includeTrashed bool, limi
 func (s *Store) ListChildrenAll(account, parentID string) ([]*drive.File, error) {
 	rows, err := s.readDB.Query(`
 		SELECT `+fileSelectCols+`
-		FROM files f
-		INNER JOIN file_parents fp ON fp.account = f.account AND fp.file_id = f.id
+		FROM file_parents fp
+		CROSS JOIN files f ON f.account = fp.account AND f.id = fp.file_id
 		WHERE fp.account = ? AND fp.parent_id = ? AND f.trashed = 0
 		ORDER BY f.is_folder DESC, f.modified_time DESC, f.id ASC
 	`, account, parentID)
@@ -493,8 +542,8 @@ func (s *Store) ResolvePath(account, rootID, relPath string) (*drive.File, error
 		walked = append(walked, seg)
 		rows, err := s.readDB.Query(`
 			SELECT `+fileSelectCols+`
-			FROM files f
-			INNER JOIN file_parents fp ON fp.account = f.account AND fp.file_id = f.id
+			FROM file_parents fp
+			CROSS JOIN files f ON f.account = fp.account AND f.id = fp.file_id
 			WHERE fp.account = ? AND fp.parent_id = ? AND f.name = ? AND f.trashed = 0
 			ORDER BY f.modified_time DESC, f.id ASC
 		`, account, currentID, seg)
@@ -638,7 +687,7 @@ func (s *Store) ListSubtree(account, folderID string) ([]*IndexedItem, error) {
 		cur := queue[0]
 		queue = queue[1:]
 
-		children, err := s.ListChildren(account, cur.id, false, 10000)
+		children, err := s.ListChildrenAll(account, cur.id)
 		if err != nil {
 			return nil, err
 		}

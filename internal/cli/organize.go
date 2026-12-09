@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/cheese-zj/agentdrive/internal/organize"
 	"github.com/spf13/cobra"
@@ -45,12 +48,13 @@ func newMvCmd(st *rootState) *cobra.Command {
 
 func newAuditCmd(st *rootState) *cobra.Command {
 	var (
-		maxItems int
-		refresh  bool
+		allAccounts bool
+		maxItems    int
+		refresh     bool
 	)
 	cmd := &cobra.Command{
 		Use:   "audit [target]",
-		Short: "Analyse a Drive account or folder for duplicates, clutter, loose files, and storage hogs (instant SQLite)",
+		Short: "Analyse a Drive account, folder, or all accounts for duplicates, staleness, clutter, and storage hogs (instant SQLite)",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			a, err := st.openApp()
@@ -58,6 +62,21 @@ func newAuditCmd(st *rootState) *cobra.Command {
 				return err
 			}
 			defer a.Close()
+
+			if allAccounts {
+				if len(args) > 0 {
+					return errors.New("cannot specify both a target path and --all")
+				}
+				rep, err := a.AuditAll(runContext(cmd), maxItems, refresh)
+				if err != nil {
+					return err
+				}
+				if st.jsonOut {
+					return st.printJSON(cmd.OutOrStdout(), rep)
+				}
+				renderPooledAudit(cmd.OutOrStdout(), rep)
+				return nil
+			}
 
 			target := "/"
 			if len(args) == 1 {
@@ -70,57 +89,236 @@ func newAuditCmd(st *rootState) *cobra.Command {
 			if st.jsonOut {
 				return st.printJSON(cmd.OutOrStdout(), rep)
 			}
-
-			out := cmd.OutOrStdout()
-			s := rep.Summary
-			fmt.Fprintf(out, "Drive Audit — %s:%s\n", s.Account, s.ScopePath)
-			fmt.Fprintln(out, "=========================================")
-			fmt.Fprintf(out, "Files:              %d (%s)\n", s.TotalFiles, formatBytes(s.TotalBytes))
-			fmt.Fprintf(out, "Folders:            %d (%d empty)\n", s.TotalFolders, s.EmptyFolderCount)
-			fmt.Fprintf(out, "Google Native Docs: %d\n", s.GoogleNativeCount)
-			fmt.Fprintf(out, "Exact Duplicates:   %d groups (%s wasted)\n", s.DuplicateGroupCount, formatBytes(s.WastedDuplicateBytes))
-			fmt.Fprintf(out, "Name Collisions:    %d\n", s.NameCollisionCount)
-			fmt.Fprintf(out, "Root Loose Files:   %d\n", s.RootLooseFileCount)
-			fmt.Fprintf(out, "Clutter Patterns:   %d\n", s.ClutterFileCount)
-
-			if len(rep.ByCategory) > 0 {
-				fmt.Fprintln(out, "\nBy Category:")
-				keys := make([]string, 0, len(rep.ByCategory))
-				for k := range rep.ByCategory {
-					keys = append(keys, k)
-				}
-				sort.Strings(keys)
-				tw := newTabWriter(out)
-				fmt.Fprintln(tw, "CATEGORY\tFILES\tSIZE")
-				for _, k := range keys {
-					c := rep.ByCategory[k]
-					fmt.Fprintf(tw, "%s\t%d\t%s\n", k, c.Count, formatBytes(c.Bytes))
-				}
-				_ = tw.Flush()
-			}
-
-			if len(rep.DuplicateGroups) > 0 {
-				fmt.Fprintln(out, "\nTop Exact Duplicates:")
-				for _, g := range rep.DuplicateGroups {
-					fmt.Fprintf(out, "  MD5 %s (%s each, %s wasted):\n", g.MD5[:8], formatBytes(g.Size), formatBytes(g.WastedBytes))
-					for _, f := range g.Files {
-						fmt.Fprintf(out, "    - id:%s  %s\n", f.ID, f.Path)
-					}
-				}
-			}
-
-			if len(rep.ClutterFiles) > 0 {
-				fmt.Fprintln(out, "\nClutter Matches:")
-				for _, f := range rep.ClutterFiles {
-					fmt.Fprintf(out, "  - [%s] id:%s  %s (%s)\n", f.Hint, f.ID, f.Path, formatBytes(f.Size))
-				}
-			}
+			renderSingleAudit(cmd.OutOrStdout(), rep)
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&allAccounts, "all", false, "Audit all connected accounts as a unified storage pool")
 	cmd.Flags().IntVar(&maxItems, "max-items", 50, "Maximum items listed per section")
 	cmd.Flags().BoolVar(&refresh, "refresh", false, "Sync remote changes before auditing")
 	return cmd
+}
+
+func shortMD5(md5sum string) string {
+	if len(md5sum) <= 8 {
+		return md5sum
+	}
+	return md5sum[:8]
+}
+
+func renderSingleAudit(out io.Writer, rep *organize.AuditReport) {
+	s := rep.Summary
+	fmt.Fprintf(out, "Drive Audit — %s:%s\n", s.Account, s.ScopePath)
+	fmt.Fprintln(out, "=========================================")
+	fmt.Fprintf(out, "Health Score:       %d/100 (Grade %s)\n", s.HealthScore, s.HealthGrade)
+	for _, note := range s.HealthNotes {
+		fmt.Fprintf(out, "  - %s\n", note)
+	}
+	fmt.Fprintf(out, "Files:              %d (%s)\n", s.TotalFiles, formatBytes(s.TotalBytes))
+	fmt.Fprintf(out, "Folders:            %d (%d empty)\n", s.TotalFolders, s.EmptyFolderCount)
+	if s.QuotaLimit > 0 || s.QuotaUsage > 0 {
+		free := int64(0)
+		if s.QuotaLimit > s.QuotaUsage {
+			free = s.QuotaLimit - s.QuotaUsage
+		}
+		fmt.Fprintf(out, "Quota:              %s used / %s total (%s free; Drive %s, Trash %s, Other %s)\n",
+			formatBytes(s.QuotaUsage), formatBytes(s.QuotaLimit), formatBytes(free),
+			formatBytes(s.QuotaDriveUsage), formatBytes(s.QuotaTrashUsage), formatBytes(s.QuotaOtherUsage))
+	}
+	fmt.Fprintf(out, "Google Native Docs: %d\n", s.GoogleNativeCount)
+	fmt.Fprintf(out, "Exact Duplicates:   %d groups (%s wasted)\n", s.DuplicateGroupCount, formatBytes(s.WastedDuplicateBytes))
+	fmt.Fprintf(out, "Name Collisions:    %d\n", s.NameCollisionCount)
+	fmt.Fprintf(out, "Root Loose Files:   %d\n", s.RootLooseFileCount)
+	fmt.Fprintf(out, "Clutter Patterns:   %d\n", s.ClutterFileCount)
+	fmt.Fprintf(out, "Stale Files:        >6m %d (%s) | >1y %d (%s) | >2y %d (%s)\n",
+		s.Stale6mCount, formatBytes(s.Stale6mBytes),
+		s.Stale1yCount, formatBytes(s.Stale1yBytes),
+		s.Stale2yCount, formatBytes(s.Stale2yBytes))
+	fmt.Fprintf(out, "Sharing/Ownership:  owned %d (%s) | shared %d (%s) | shared-with-me %d (%s)\n",
+		s.OwnedByMeCount, formatBytes(s.OwnedByMeBytes),
+		s.SharedFileCount, formatBytes(s.SharedFileBytes),
+		s.SharedWithMeCount, formatBytes(s.SharedWithMeBytes))
+	if s.OrphanFileCount > 0 {
+		fmt.Fprintf(out, "Orphan Items:       %d\n", s.OrphanFileCount)
+	}
+
+	if len(rep.AgeBuckets) > 0 {
+		fmt.Fprintln(out, "\nAge Distribution:")
+		tw := newTabWriter(out)
+		fmt.Fprintln(tw, "AGE\tFILES\tSIZE")
+		for _, b := range rep.AgeBuckets {
+			if b.Label == "unknown" && b.Count == 0 {
+				continue
+			}
+			fmt.Fprintf(tw, "%s\t%d\t%s\n", b.Label, b.Count, formatBytes(b.Bytes))
+		}
+		_ = tw.Flush()
+	}
+
+	if len(rep.ByCategory) > 0 {
+		fmt.Fprintln(out, "\nBy Category:")
+		keys := make([]string, 0, len(rep.ByCategory))
+		for k := range rep.ByCategory {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		tw := newTabWriter(out)
+		fmt.Fprintln(tw, "CATEGORY\tFILES\tSIZE")
+		for _, k := range keys {
+			c := rep.ByCategory[k]
+			fmt.Fprintf(tw, "%s\t%d\t%s\n", k, c.Count, formatBytes(c.Bytes))
+		}
+		_ = tw.Flush()
+	}
+
+	if len(rep.DuplicateGroups) > 0 {
+		fmt.Fprintln(out, "\nTop Exact Duplicates:")
+		for _, g := range rep.DuplicateGroups {
+			fmt.Fprintf(out, "  MD5 %s (%s each, %s wasted):\n", shortMD5(g.MD5), formatBytes(g.Size), formatBytes(g.WastedBytes))
+			for _, f := range g.Files {
+				fmt.Fprintf(out, "    - id:%s  %s\n", f.ID, f.Path)
+			}
+		}
+	}
+
+	if len(rep.NameCollisions) > 0 {
+		fmt.Fprintln(out, "\nSibling Name Collisions:")
+		for _, c := range rep.NameCollisions {
+			fmt.Fprintf(out, "  %s (%d items):\n", c.Path, len(c.Files))
+			for _, f := range c.Files {
+				fmt.Fprintf(out, "    - id:%s  (%s)\n", f.ID, formatBytes(f.Size))
+			}
+		}
+	}
+
+	if len(rep.RootLooseFiles) > 0 {
+		fmt.Fprintln(out, "\nRoot Loose Files:")
+		for _, f := range rep.RootLooseFiles {
+			fmt.Fprintf(out, "  - id:%s  %s (%s)\n", f.ID, f.Path, formatBytes(f.Size))
+		}
+	}
+
+	if len(rep.ClutterFiles) > 0 {
+		fmt.Fprintln(out, "\nClutter Matches:")
+		for _, f := range rep.ClutterFiles {
+			fmt.Fprintf(out, "  - [%s] id:%s  %s (%s)\n", f.Hint, f.ID, f.Path, formatBytes(f.Size))
+		}
+	}
+
+	if len(rep.EmptyFolders) > 0 {
+		fmt.Fprintln(out, "\nEmpty Folders:")
+		for _, f := range rep.EmptyFolders {
+			fmt.Fprintf(out, "  - id:%s  %s\n", f.ID, f.Path)
+		}
+	}
+
+	if len(rep.LargestFiles) > 0 {
+		fmt.Fprintln(out, "\nLargest Files:")
+		for _, f := range rep.LargestFiles {
+			fmt.Fprintf(out, "  - %s  id:%s  %s\n", formatBytes(f.Size), f.ID, f.Path)
+		}
+	}
+
+	if len(rep.StaleLargest) > 0 {
+		fmt.Fprintln(out, "\nLargest Stale Files (>1y):")
+		for _, f := range rep.StaleLargest {
+			fmt.Fprintf(out, "  - %s  id:%s  %s\n", formatBytes(f.Size), f.ID, f.Path)
+		}
+	}
+
+	if len(rep.SharedLargest) > 0 {
+		fmt.Fprintln(out, "\nLargest Shared Files:")
+		for _, f := range rep.SharedLargest {
+			fmt.Fprintf(out, "  - %s  id:%s  %s\n", formatBytes(f.Size), f.ID, f.Path)
+		}
+	}
+}
+
+func renderPooledAudit(out io.Writer, rep *organize.PooledAuditReport) {
+	fmt.Fprintf(out, "Pooled Drive Audit — %d account(s)\n", rep.TotalAccounts)
+	fmt.Fprintln(out, "=========================================")
+	fmt.Fprintf(out, "Combined Health:    %d/100 (Grade %s)\n", rep.CombinedHealthScore, rep.CombinedHealthGrade)
+	for _, note := range rep.HealthNotes {
+		fmt.Fprintf(out, "  - %s\n", note)
+	}
+	fmt.Fprintf(out, "Files:              %d (%s)\n", rep.TotalFiles, formatBytes(rep.TotalBytes))
+	fmt.Fprintf(out, "Folders:            %d\n", rep.TotalFolders)
+	if rep.TotalQuotaLimit > 0 || rep.TotalQuotaUsage > 0 {
+		fmt.Fprintf(out, "Pooled Quota:       %s used / %s total (%s free; Drive %s, Trash %s, Other %s)\n",
+			formatBytes(rep.TotalQuotaUsage), formatBytes(rep.TotalQuotaLimit), formatBytes(rep.TotalQuotaFree),
+			formatBytes(rep.TotalQuotaDriveUsage), formatBytes(rep.TotalQuotaTrashUsage), formatBytes(rep.TotalQuotaOtherUsage))
+	}
+	fmt.Fprintf(out, "Duplicates:         %d within-account, %d cross-account (%s total wasted)\n",
+		rep.WithinAccountDuplicateGroups, rep.CrossAccountDuplicateGroups, formatBytes(rep.TotalWastedDuplicateBytes))
+
+	if len(rep.Accounts) > 0 {
+		fmt.Fprintln(out, "\nAccounts:")
+		tw := newTabWriter(out)
+		fmt.Fprintln(tw, "ACCOUNT\tFILES\tSIZE\tQUOTA USED / TOTAL\tDUPS\tHEALTH")
+		for _, a := range rep.Accounts {
+			quotaStr := "-"
+			if a.QuotaLimit > 0 {
+				quotaStr = fmt.Sprintf("%s / %s", formatBytes(a.QuotaUsage), formatBytes(a.QuotaLimit))
+			}
+			fmt.Fprintf(tw, "%s\t%d\t%s\t%s\t%d\t%d (%s)\n",
+				a.Account, a.TotalFiles, formatBytes(a.TotalBytes), quotaStr, a.DuplicateGroupCount, a.HealthScore, a.HealthGrade)
+		}
+		_ = tw.Flush()
+	}
+
+	if len(rep.AgeBuckets) > 0 {
+		fmt.Fprintln(out, "\nAge Distribution:")
+		tw := newTabWriter(out)
+		fmt.Fprintln(tw, "AGE\tFILES\tSIZE")
+		for _, b := range rep.AgeBuckets {
+			if b.Label == "unknown" && b.Count == 0 {
+				continue
+			}
+			fmt.Fprintf(tw, "%s\t%d\t%s\n", b.Label, b.Count, formatBytes(b.Bytes))
+		}
+		_ = tw.Flush()
+	}
+
+	if len(rep.ByCategory) > 0 {
+		fmt.Fprintln(out, "\nBy Category:")
+		keys := make([]string, 0, len(rep.ByCategory))
+		for k := range rep.ByCategory {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		tw := newTabWriter(out)
+		fmt.Fprintln(tw, "CATEGORY\tFILES\tSIZE")
+		for _, k := range keys {
+			c := rep.ByCategory[k]
+			fmt.Fprintf(tw, "%s\t%d\t%s\n", k, c.Count, formatBytes(c.Bytes))
+		}
+		_ = tw.Flush()
+	}
+
+	if len(rep.CrossAccountDuplicates) > 0 {
+		fmt.Fprintln(out, "\nCross-Account Duplicates:")
+		for _, g := range rep.CrossAccountDuplicates {
+			fmt.Fprintf(out, "  MD5 %s (%s each, %s wasted across %s):\n",
+				shortMD5(g.MD5), formatBytes(g.Size), formatBytes(g.WastedBytes), strings.Join(g.Accounts, ", "))
+			for _, f := range g.Files {
+				fmt.Fprintf(out, "    - %s:%s (id:%s)\n", f.Account, f.Path, f.ID)
+			}
+		}
+	}
+
+	if len(rep.LargestFiles) > 0 {
+		fmt.Fprintln(out, "\nLargest Files Across Pool:")
+		for _, f := range rep.LargestFiles {
+			fmt.Fprintf(out, "  - %s  %s:%s (id:%s)\n", formatBytes(f.Size), f.Account, f.Path, f.ID)
+		}
+	}
+
+	if len(rep.StaleLargest) > 0 {
+		fmt.Fprintln(out, "\nLargest Stale Files (>1y):")
+		for _, f := range rep.StaleLargest {
+			fmt.Fprintf(out, "  - %s  %s:%s (id:%s)\n", formatBytes(f.Size), f.Account, f.Path, f.ID)
+		}
+	}
 }
 
 func newPlanCmd(st *rootState) *cobra.Command {
@@ -310,7 +508,7 @@ Allowed ops:
 				}
 				return err
 			}
-			var files []string
+			files := make([]string, 0)
 			for _, e := range entries {
 				if !e.IsDir() && filepath.Ext(e.Name()) == ".json" {
 					files = append(files, filepath.Join(paths.JournalsDir(), e.Name()))

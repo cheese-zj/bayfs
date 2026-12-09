@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -11,8 +14,29 @@ import (
 	"github.com/cheese-zj/agentdrive/internal/auth"
 	"github.com/cheese-zj/agentdrive/internal/config"
 	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/agentdrive/internal/index"
 	"github.com/spf13/cobra"
 )
+
+// DoctorCheck is one diagnostic check item returned by `agentdrive auth doctor`.
+type DoctorCheck struct {
+	Item   string `json:"item"`
+	Status string `json:"status"`
+	Detail string `json:"detail"`
+}
+
+// DoctorReport is the structured readiness report returned by `agentdrive auth doctor --json`.
+type DoctorReport struct {
+	CLIVersion        string        `json:"cli_version"`
+	BinaryPath        string        `json:"binary_path"`
+	OnPath            bool          `json:"on_path"`
+	NativeFPInstalled bool          `json:"native_fp_installed"`
+	ConfigDir         string        `json:"config_dir"`
+	IndexDB           string        `json:"index_db"`
+	MockMode          bool          `json:"mock_mode"`
+	Verified          bool          `json:"verified"`
+	Checks            []DoctorCheck `json:"checks"`
+}
 
 func newAuthCmd(st *rootState) *cobra.Command {
 	authCmd := &cobra.Command{
@@ -268,6 +292,7 @@ func newAuthCmd(st *rootState) *cobra.Command {
 	}
 
 	// auth doctor
+	var verifyTokens bool
 	doctorCmd := &cobra.Command{
 		Use:   "doctor",
 		Short: "Check OAuth clients, tokens, file permissions, and local index health",
@@ -278,70 +303,187 @@ func newAuthCmd(st *rootState) *cobra.Command {
 			}
 			defer a.Close()
 
-			type checkItem struct {
-				Item   string `json:"item"`
-				Status string `json:"status"`
-				Detail string `json:"detail"`
+			binPath, _ := os.Executable()
+			if resolved, err := filepath.EvalSymlinks(binPath); err == nil && resolved != "" {
+				binPath = resolved
 			}
-			var checks []checkItem
+			_, lookErr := exec.LookPath("agentdrive")
+			onPath := lookErr == nil
+			nativeInstalled := isNativeFileProviderInstalled()
+			mockMode := strings.TrimSpace(os.Getenv(drive.EnvMockDir)) != ""
+			now := time.Now().UTC()
 
-			checks = append(checks, checkItem{Item: "config_dir", Status: "ok", Detail: a.Paths.ConfigDir})
-			checks = append(checks, checkItem{Item: "index_db", Status: "ok", Detail: a.Paths.IndexDB()})
-
-			if len(a.Config.Clients) == 0 {
-				checks = append(checks, checkItem{Item: "oauth_clients", Status: "warn", Detail: "none imported; run `agentdrive auth setup`"})
+			checks := []DoctorCheck{
+				{Item: "config_dir", Status: "ok", Detail: a.Paths.ConfigDir},
+				{Item: "index_db", Status: "ok", Detail: a.Paths.IndexDB()},
 			}
-			for _, cl := range a.Config.Clients {
+			if onPath {
+				checks = append(checks, DoctorCheck{Item: "binary", Status: "ok", Detail: binPath + " (on PATH)"})
+			} else {
+				checks = append(checks, DoctorCheck{Item: "binary", Status: "warn", Detail: binPath + " (agentdrive not found on PATH)"})
+			}
+
+			if len(a.Config.Clients) == 0 && !mockMode {
+				checks = append(checks, DoctorCheck{Item: "oauth_clients", Status: "warn", Detail: "none imported; run `agentdrive auth setup`"})
+			}
+			clientNames := make([]string, 0, len(a.Config.Clients))
+			for name := range a.Config.Clients {
+				clientNames = append(clientNames, name)
+			}
+			sort.Strings(clientNames)
+			for _, cname := range clientNames {
+				cl := a.Config.Clients[cname]
 				raw, err := os.ReadFile(cl.FilePath)
 				if err != nil {
-					checks = append(checks, checkItem{Item: "client:" + cl.Name, Status: "error", Detail: err.Error()})
+					checks = append(checks, DoctorCheck{Item: "client:" + cl.Name, Status: "error", Detail: err.Error()})
 					continue
 				}
 				if _, err := auth.ParseDesktopClientJSON(raw); err != nil {
-					checks = append(checks, checkItem{Item: "client:" + cl.Name, Status: "error", Detail: err.Error()})
+					checks = append(checks, DoctorCheck{Item: "client:" + cl.Name, Status: "error", Detail: err.Error()})
 					continue
 				}
-				checks = append(checks, checkItem{Item: "client:" + cl.Name, Status: "ok", Detail: "valid Desktop App JSON (" + cl.ProjectID + ")"})
+				checks = append(checks, DoctorCheck{Item: "client:" + cl.Name, Status: "ok", Detail: "valid Desktop App JSON (" + cl.ProjectID + ")"})
 			}
 
 			if len(a.Config.Accounts) == 0 {
-				checks = append(checks, checkItem{Item: "accounts", Status: "warn", Detail: "none connected; run `agentdrive auth login <name>`"})
+				checks = append(checks, DoctorCheck{Item: "accounts", Status: "warn", Detail: "none connected; run `agentdrive auth login <name>`"})
 			}
 			for _, name := range a.Config.SortedAccountNames() {
 				acct := a.Config.Accounts[name]
-				tokPath := a.Paths.TokenFile(name)
-				tok, err := auth.LoadToken(tokPath)
-				if err != nil {
-					checks = append(checks, checkItem{Item: "account:" + name, Status: "error", Detail: "missing or unreadable token"})
-					continue
-				}
-				if tok.RefreshToken == "" {
-					checks = append(checks, checkItem{Item: "account:" + name, Status: "warn", Detail: "token has no refresh_token; re-run `agentdrive auth login " + name + "`"})
-					continue
-				}
 				stRow, _ := a.Store.GetAccountState(name)
 				syncInfo := "not synced yet"
 				if stRow != nil && !stRow.LastSyncAt.IsZero() {
-					syncInfo = "last sync " + stRow.LastSyncAt.Format(time.RFC3339)
+					syncInfo = "last sync " + stRow.LastSyncAt.UTC().Format(time.RFC3339)
 				}
-				checks = append(checks, checkItem{
+
+				if mockMode {
+					checks = append(checks, DoctorCheck{
+						Item:   "account:" + name,
+						Status: "ok",
+						Detail: fmt.Sprintf("%s mode=%s access=%s (mock mode; %s)", acct.Email, acct.Mode, acct.Access, syncInfo),
+					})
+					continue
+				}
+
+				tokPath := a.Paths.TokenFile(name)
+				tok, err := auth.LoadToken(tokPath)
+				if err != nil {
+					checks = append(checks, DoctorCheck{
+						Item:   "account:" + name,
+						Status: "error",
+						Detail: "missing or unreadable token; run `agentdrive auth login " + name + "`",
+					})
+					continue
+				}
+				expired := !tok.Expiry.IsZero() && tok.Expiry.Before(now)
+				if tok.RefreshToken == "" {
+					if expired {
+						checks = append(checks, DoctorCheck{
+							Item:   "account:" + name,
+							Status: "error",
+							Detail: fmt.Sprintf("access token expired %s and has no refresh_token; re-run `agentdrive auth login %s`", tok.Expiry.UTC().Format(time.RFC3339), name),
+						})
+					} else {
+						checks = append(checks, DoctorCheck{
+							Item:   "account:" + name,
+							Status: "warn",
+							Detail: "token has no refresh_token (will stop working once expired); re-run `agentdrive auth login " + name + "`",
+						})
+					}
+					continue
+				}
+
+				if verifyTokens {
+					vCtx, vCancel := context.WithTimeout(runContext(cmd), 10*time.Second)
+					cl, clErr := a.Config.ResolveClient(acct.ClientName)
+					var verifyErr error
+					var refreshedExpiry time.Time
+					if clErr != nil {
+						verifyErr = clErr
+					} else if scopes, sErr := config.OAuthScopesForMode(acct.Mode); sErr != nil {
+						verifyErr = sErr
+					} else if oauthCfg, oErr := auth.LoadOAuthConfig(cl.FilePath, scopes); oErr != nil {
+						verifyErr = oErr
+					} else {
+						// Force a lightweight refresh check using the stored refresh token so revoked/expired Testing-mode tokens are caught immediately.
+						probe := *tok
+						probe.AccessToken = ""
+						probe.Expiry = time.Time{}
+						liveTok, rErr := oauthCfg.TokenSource(vCtx, &probe).Token()
+						if rErr != nil {
+							verifyErr = rErr
+						} else {
+							if liveTok.RefreshToken == "" {
+								liveTok.RefreshToken = tok.RefreshToken
+							}
+							_ = auth.SaveToken(tokPath, liveTok)
+							refreshedExpiry = liveTok.Expiry
+						}
+					}
+					vCancel()
+
+					if verifyErr != nil {
+						checks = append(checks, DoctorCheck{
+							Item:   "account:" + name,
+							Status: "error",
+							Detail: fmt.Sprintf("live token refresh failed: %v (Google Cloud Testing-mode apps expire refresh tokens after 7 days; publish app or re-run `agentdrive auth login %s`)", verifyErr, name),
+						})
+						continue
+					}
+					checks = append(checks, DoctorCheck{
+						Item:   "account:" + name,
+						Status: "ok",
+						Detail: fmt.Sprintf("%s mode=%s access=%s (verified live; expires %s; %s)", acct.Email, acct.Mode, acct.Access, refreshedExpiry.UTC().Format(time.RFC3339), syncInfo),
+					})
+					continue
+				}
+
+				if expired {
+					checks = append(checks, DoctorCheck{
+						Item:   "account:" + name,
+						Status: "warn",
+						Detail: fmt.Sprintf("%s mode=%s access=%s (access token expired %s; refresh_token present — note Google Cloud Testing-mode apps expire refresh tokens after 7 days; run `agentdrive auth doctor --verify`; %s)", acct.Email, acct.Mode, acct.Access, tok.Expiry.UTC().Format(time.RFC3339), syncInfo),
+					})
+					continue
+				}
+
+				expiryPart := ""
+				if !tok.Expiry.IsZero() {
+					expiryPart = "token expires " + tok.Expiry.UTC().Format(time.RFC3339) + "; "
+				}
+				checks = append(checks, DoctorCheck{
 					Item:   "account:" + name,
 					Status: "ok",
-					Detail: fmt.Sprintf("%s mode=%s access=%s (%s)", acct.Email, acct.Mode, acct.Access, syncInfo),
+					Detail: fmt.Sprintf("%s mode=%s access=%s (%s%s)", acct.Email, acct.Mode, acct.Access, expiryPart, syncInfo),
 				})
 			}
 
-			if st.jsonOut {
-				return st.printJSON(cmd.OutOrStdout(), checks)
+			report := DoctorReport{
+				CLIVersion:        Version,
+				BinaryPath:        binPath,
+				OnPath:            onPath,
+				NativeFPInstalled: nativeInstalled,
+				ConfigDir:         a.Paths.ConfigDir,
+				IndexDB:           a.Paths.IndexDB(),
+				MockMode:          mockMode,
+				Verified:          verifyTokens && !mockMode,
+				Checks:            checks,
 			}
-			tw := newTabWriter(cmd.OutOrStdout())
+
+			if st.jsonOut {
+				return st.printJSON(cmd.OutOrStdout(), report)
+			}
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "agentdrive %s (%s)\n", report.CLIVersion, report.BinaryPath)
+			tw := newTabWriter(out)
 			fmt.Fprintln(tw, "CHECK\tSTATUS\tDETAIL")
-			for _, c := range checks {
+			for _, c := range report.Checks {
 				fmt.Fprintf(tw, "%s\t%s\t%s\n", c.Item, c.Status, c.Detail)
 			}
 			return tw.Flush()
 		},
 	}
+	doctorCmd.Flags().BoolVar(&verifyTokens, "verify", false, "Attempt a live OAuth token refresh check (skipped in mock mode)")
 
 	// auth scan (used by `agentdrive tui` onboarding radar and scripts)
 	var scanDir string
@@ -491,6 +633,12 @@ func newAccountManageCmd(st *rootState) *cobra.Command {
 			if err := config.Save(paths, cfg); err != nil {
 				return err
 			}
+			if st.jsonOut {
+				return st.printJSON(cmd.OutOrStdout(), map[string]any{
+					"account":         acct.Name,
+					"default_account": cfg.DefaultAccount,
+				})
+			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Default account set to %q\n", acct.Name)
 			return nil
 		},
@@ -528,6 +676,13 @@ func newAccountManageCmd(st *rootState) *cobra.Command {
 			if err := config.Save(paths, cfg); err != nil {
 				return err
 			}
+			if st.jsonOut {
+				return st.printJSON(cmd.OutOrStdout(), map[string]any{
+					"account": acct.Name,
+					"mode":    acct.Mode,
+					"access":  acct.Access,
+				})
+			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Account %q access set to %s\n", acct.Name, acct.Access)
 			return nil
 		},
@@ -535,7 +690,7 @@ func newAccountManageCmd(st *rootState) *cobra.Command {
 
 	cmd.AddCommand(&cobra.Command{
 		Use:   "remove <account>",
-		Short: "Remove a connected account and delete its local OAuth token",
+		Short: "Remove a connected account, delete its local OAuth token, and purge its SQLite index rows",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			paths, err := st.resolvePaths()
@@ -558,10 +713,39 @@ func newAccountManageCmd(st *rootState) *cobra.Command {
 				}
 			}
 			_ = os.Remove(paths.TokenFile(name))
+
+			var purgedFiles int64
+			if _, statErr := os.Stat(paths.IndexDB()); statErr == nil {
+				store, err := index.Open(paths.IndexDB())
+				if err != nil {
+					return fmt.Errorf("open index store to purge %q: %w", name, err)
+				}
+				purgedFiles, err = store.PurgeAccount(name)
+				closeErr := store.Close()
+				if err != nil {
+					return fmt.Errorf("purge indexed rows for %q: %w", name, err)
+				}
+				if closeErr != nil {
+					return closeErr
+				}
+			}
+
 			if err := config.Save(paths, cfg); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Removed account %q\n", name)
+			if st.jsonOut {
+				return st.printJSON(cmd.OutOrStdout(), map[string]any{
+					"removed":         true,
+					"account":         name,
+					"default_account": cfg.DefaultAccount,
+					"purged_files":    purgedFiles,
+				})
+			}
+			if purgedFiles > 0 {
+				fmt.Fprintf(cmd.OutOrStdout(), "Removed account %q (purged %d indexed item(s))\n", name, purgedFiles)
+			} else {
+				fmt.Fprintf(cmd.OutOrStdout(), "Removed account %q\n", name)
+			}
 			return nil
 		},
 	})

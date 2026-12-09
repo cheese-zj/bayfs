@@ -7,16 +7,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to build and publish (e.g. v0.1.0)
+        description: Release tag to build and publish (e.g. v0.2.0)
         required: true
-        default: v0.1.0
+        default: v0.2.0
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  build-darwin:
+    runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,6 +25,13 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tui/package-lock.json
 
       - name: Resolve release tag
         id: meta
@@ -38,26 +45,182 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      - name: Build cross-platform archives
+      - name: Install TUI dependencies and darwin/amd64 runtime pack
         run: |
+          npm --prefix tui ci
+          npm --prefix tui install --no-save @scriptc/runtime-darwin-x64@0.5.2
+
+      - name: Build darwin/arm64 and darwin/amd64 archives
+        run: |
+          set -euo pipefail
           rm -rf dist
           mkdir -p dist
           VERSION="${{ steps.meta.outputs.version }}"
           LDFLAGS="-s -w -X github.com/cheese-zj/agentdrive/internal/cli.Version=${VERSION}"
 
-          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
-            GOOS="${target%/*}"
-            GOARCH="${target#*/}"
-            STAGE="dist/stage_${GOOS}_${GOARCH}"
-            ARCHIVE="agentdrive_${GOOS}_${GOARCH}.tar.gz"
-            mkdir -p "${STAGE}"
-            echo "Building ${GOOS}/${GOARCH}..."
-            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
-            cp LICENSE README.md "${STAGE}/"
-            tar -czf "dist/${ARCHIVE}" -C "${STAGE}" agentdrive LICENSE README.md
-            rm -rf "${STAGE}"
-          done
+          # darwin/arm64 (native on macos-latest)
+          STAGE="dist/stage_darwin_arm64"
+          mkdir -p "${STAGE}"
+          echo "Building darwin/arm64..."
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
+          ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/agentdrive-tui"
+          codesign --force --sign - "${STAGE}/agentdrive"
+          codesign --force --sign - "${STAGE}/agentdrive-tui"
+          file "${STAGE}/agentdrive" "${STAGE}/agentdrive-tui"
+          file "${STAGE}/agentdrive" | grep -q "Mach-O 64-bit executable arm64"
+          file "${STAGE}/agentdrive-tui" | grep -q "Mach-O 64-bit executable arm64"
+          codesign --verify --verbose=2 "${STAGE}/agentdrive"
+          codesign --verify --verbose=2 "${STAGE}/agentdrive-tui"
+          cp LICENSE README.md "${STAGE}/"
+          tar -czf "dist/agentdrive_darwin_arm64.tar.gz" -C "${STAGE}" agentdrive agentdrive-tui LICENSE README.md
+          rm -rf "${STAGE}"
 
+          # darwin/amd64 (cross-compiled on macos-latest arm64)
+          STAGE="dist/stage_darwin_amd64"
+          mkdir -p "${STAGE}"
+          echo "Building darwin/amd64..."
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
+          SCRIPTC_TARGET=x86_64-apple-macosx14.0.0 \
+          SCRIPTC_RUNTIME_PACK="$(pwd)/tui/node_modules/@scriptc/runtime-darwin-x64" \
+            ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/agentdrive-tui"
+          codesign --force --sign - "${STAGE}/agentdrive"
+          codesign --force --sign - "${STAGE}/agentdrive-tui"
+          file "${STAGE}/agentdrive" "${STAGE}/agentdrive-tui"
+          file "${STAGE}/agentdrive" | grep -q "Mach-O 64-bit executable x86_64"
+          file "${STAGE}/agentdrive-tui" | grep -q "Mach-O 64-bit executable x86_64"
+          codesign --verify --verbose=2 "${STAGE}/agentdrive"
+          codesign --verify --verbose=2 "${STAGE}/agentdrive-tui"
+          cp LICENSE README.md "${STAGE}/"
+          tar -czf "dist/agentdrive_darwin_amd64.tar.gz" -C "${STAGE}" agentdrive agentdrive-tui LICENSE README.md
+          rm -rf "${STAGE}"
+
+          ls -lh dist/
+
+      - name: Upload darwin release archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-darwin
+          path: dist/agentdrive_darwin_*.tar.gz
+          if-no-files-found: error
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: tui/package-lock.json
+
+      - name: Setup Zig
+        uses: mlugg/setup-zig@v2
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Install TUI dependencies and linux musl runtime packs
+        run: |
+          npm --prefix tui ci
+          npm --prefix tui install --no-save \
+            @scriptc/runtime-linux-x64-musl@0.5.2 \
+            @scriptc/runtime-linux-arm64-musl@0.5.2
+
+      - name: Build linux/amd64 and linux/arm64 archives
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist
+          VERSION="${{ steps.meta.outputs.version }}"
+          LDFLAGS="-s -w -X github.com/cheese-zj/agentdrive/internal/cli.Version=${VERSION}"
+
+          # linux/amd64 (static musl ELF)
+          STAGE="dist/stage_linux_amd64"
+          mkdir -p "${STAGE}"
+          echo "Building linux/amd64..."
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
+          SCRIPTC_TARGET=x86_64-linux-musl \
+          SCRIPTC_RUNTIME_PACK="$(pwd)/tui/node_modules/@scriptc/runtime-linux-x64-musl" \
+            ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/agentdrive-tui"
+          file "${STAGE}/agentdrive" "${STAGE}/agentdrive-tui"
+          file "${STAGE}/agentdrive" | grep -Eq "ELF 64-bit.*x86-64.*static(ally|-pie) linked"
+          file "${STAGE}/agentdrive-tui" | grep -Eq "ELF 64-bit.*x86-64.*static(ally|-pie) linked"
+          cp LICENSE README.md "${STAGE}/"
+          tar -czf "dist/agentdrive_linux_amd64.tar.gz" -C "${STAGE}" agentdrive agentdrive-tui LICENSE README.md
+          rm -rf "${STAGE}"
+
+          # linux/arm64 (static musl ELF)
+          STAGE="dist/stage_linux_arm64"
+          mkdir -p "${STAGE}"
+          echo "Building linux/arm64..."
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
+          SCRIPTC_TARGET=aarch64-linux-musl \
+          SCRIPTC_RUNTIME_PACK="$(pwd)/tui/node_modules/@scriptc/runtime-linux-arm64-musl" \
+            ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/agentdrive-tui"
+          file "${STAGE}/agentdrive" "${STAGE}/agentdrive-tui"
+          file "${STAGE}/agentdrive" | grep -Eq "ELF 64-bit.*ARM aarch64.*static(ally|-pie) linked"
+          file "${STAGE}/agentdrive-tui" | grep -Eq "ELF 64-bit.*ARM aarch64.*static(ally|-pie) linked"
+          cp LICENSE README.md "${STAGE}/"
+          tar -czf "dist/agentdrive_linux_arm64.tar.gz" -C "${STAGE}" agentdrive agentdrive-tui LICENSE README.md
+          rm -rf "${STAGE}"
+
+          ls -lh dist/
+
+      - name: Upload linux release archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: dist/agentdrive_linux_*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    runs-on: ubuntu-latest
+    needs:
+      - build-darwin
+      - build-linux
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Download release archives
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Compute checksums
+        run: |
+          set -euo pipefail
+          for target in darwin_arm64 darwin_amd64 linux_amd64 linux_arm64; do
+            test -f "dist/agentdrive_${target}.tar.gz"
+          done
           (cd dist && sha256sum agentdrive_*.tar.gz > checksums.txt)
           ls -lh dist/
           cat dist/checksums.txt

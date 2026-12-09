@@ -3,22 +3,23 @@ name: agentdrive-organizer
 description: Meta-prompting playbook for safely auditing and reorganising a messy Google Drive with agentdrive using a 4-stage Scout -> Taxonomist -> Adversarial Verifier -> Reversible Executor protocol. Use when asked to sort, deduplicate, clean up, or restructure Google Drive folders.
 ---
 
-# agentdrive Meta-Prompting Drive Organizer
+# agentdrive Meta-Prompting Drive Organiser
 
 Never sort a Google Drive by running ad-hoc `mv` and `rm` commands in a loop. Always run this 4-stage cognitive protocol so every move is content-verified, schema-validated, previewed, and 100% reversible.
 
 ---
 
-## Stage 1 — Scout (Read-Only Reconnaissance)
+## Stage 1: Scout (Read-Only Reconnaissance)
 
 Adopt a **read-only Scout** mindset. Do not propose folder names yet; collect ground truth cleanly with minimal tokens:
 
 1. **Inventory accounts & rules:**
    - Run `agentdrive accounts --json`. Identify writable target accounts (`access: "rw"`) vs read-only reference accounts (`access: "ro"`).
-   - Check read-only reference accounts (e.g. `work`) via `agentdrive tree work:/ --json` for naming handbooks, conventions, or archive rules before deciding names.
-2. **Full local picture in 2 calls (zero Drive API calls):**
+   - For multi-account storage pooling, run `agentdrive audit --all --json` first to inspect combined quota, cross-account MD5 duplicates, composite Drive Health score (`0–100`, grade `A`–`F`), staleness buckets, and sharing exposure.
+   - Check read-only reference accounts (e.g. `work`) via `agentdrive tree work:/ --limit 0 --json` for naming handbooks, conventions, or archive rules before deciding names.
+2. **Full local picture in 2 calls per target account (zero Drive API calls):**
    - `agentdrive audit <account>:/ --json`
-   - `agentdrive tree <account>:/ --json`
+   - `agentdrive tree <account>:/ --limit 0 --json`
 3. **Bounded Content-Peeking Budget:**
    - Only inspect **ambiguous text/Doc files** (`Untitled*`, `Scan_*`, `Document_*`, generic `notes.md`/`dump.csv`, or colliding names like duplicate `budget.csv`).
    - Always inspect by ID when paths collide (`<account>:id:<file_id>`).
@@ -29,9 +30,9 @@ Output a compact internal **File Classification Table** (`file_id`, current path
 
 ---
 
-## Stage 2 — Taxonomist (Declarative Plan Synthesis)
+## Stage 2: Taxonomist (Declarative Plan Synthesis)
 
-Switch to a **Taxonomist** mindset. Design a clean, minimal, future-proof structure and compile it into one `plan.json`:
+Switch to a **Taxonomist** mindset. Design a clean, minimal, durable folder structure and compile it into one `plan.json`:
 
 1. **Taxonomy principles:**
    - Keep folder depth **shallow (2–3 levels max)** and MECE (mutually exclusive, collectively exhaustive), e.g., `/Finance/2026`, `/Projects/<Name>`, `/Research/<Topic>`, `/Archive/Datasets`, `/Media/{Images,Screenshots,Videos}`.
@@ -49,12 +50,12 @@ Switch to a **Taxonomist** mindset. Design a clean, minimal, future-proof struct
 
 ---
 
-## Stage 3 — Adversarial Verifier (Self-Critique Gate)
+## Stage 3: Adversarial Verifier (Self-Critique Gate)
 
 Switch to an **Adversarial Critic** mindset. Try to break your own plan before executing anything:
 
-1. Run `agentdrive plan validate <plan.json> --json` — must return `"valid": true` with zero errors.
-2. Run `agentdrive plan apply <plan.json> --dry-run --json` — review every action line.
+1. Run `agentdrive plan validate <plan.json> --json`: must return `"valid": true` with zero errors.
+2. Run `agentdrive plan apply <plan.json> --dry-run --json`: review every action line.
 3. Check these 5 invariants explicitly:
    - [ ] Zero bytes of oversized videos/binaries were downloaded during Stage 1.
    - [ ] Zero operations target read-only (`ro`) accounts.
@@ -62,7 +63,7 @@ Switch to an **Adversarial Critic** mindset. Try to break your own plan before e
    - [ ] Every legacy emptied folder (deepest child first) is accounted for so `empty_folder_count` reaches `0`.
    - [ ] Every operation includes a clear `reason` so a human can audit it in 30 seconds.
 
-If working interactively with a human, invite them to review and approve the plan visually in the Vercel Labs TUI:
+If working interactively with a human, invite them to review and approve the plan visually in Tab 3 (`Hygiene & Plans`) of the standalone terminal UI:
 
 ```bash
 agentdrive tui --plan <plan.json>
@@ -70,7 +71,7 @@ agentdrive tui --plan <plan.json>
 
 ---
 
-## Stage 4 — Reversible Executor (Apply & Proof)
+## Stage 4: Reversible Executor (Apply & Proof)
 
 1. Apply the validated plan:
    `agentdrive plan apply <plan.json> --json`

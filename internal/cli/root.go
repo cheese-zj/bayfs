@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var Version = "0.1.0"
+var Version = "0.2.0"
 
 type rootState struct {
 	jsonOut   bool
@@ -102,10 +102,12 @@ func (st *rootState) printJSON(w io.Writer, v any) error {
 }
 
 func newMCPCmd(st *rootState) *cobra.Command {
+	mcp.ServerVersion = Version
 	return &cobra.Command{
 		Use:   "mcp",
 		Short: "Run the agentdrive MCP server over stdio (JSON-RPC 2.0)",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			mcp.ServerVersion = Version
 			a, err := st.openApp()
 			if err != nil {
 				return err

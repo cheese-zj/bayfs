@@ -28,6 +28,9 @@ jobs:
           cache: npm
           cache-dependency-path: tui/package-lock.json
 
+      - name: Validate install script syntax
+        run: sh -n scripts/install.sh
+
       - name: Go vet and tests
         run: |
           go vet ./...
@@ -44,10 +47,19 @@ jobs:
 
       - name: Build binary and run TUI checks
         run: |
+          mkdir -p bin
           go build -o bin/agentdrive ./cmd/agentdrive
           npm --prefix tui ci
           (cd tui && npx tsc --noEmit)
           npm --prefix tui test
+
+      - name: Build and verify native TUI binary
+        run: |
+          mkdir -p bin
+          npm --prefix tui run build
+          test -x bin/agentdrive-tui
+          file bin/agentdrive-tui
+          ls -lh bin/agentdrive-tui
 
   test-macos:
     runs-on: macos-latest
@@ -69,6 +81,7 @@ jobs:
 
       - name: Go vet, build, and tests
         run: |
+          mkdir -p bin
           go vet ./...
           go test -race -timeout 60s ./...
           go build -o bin/agentdrive ./cmd/agentdrive
@@ -78,3 +91,26 @@ jobs:
           npm --prefix tui ci
           (cd tui && npx tsc --noEmit)
           npm --prefix tui test
+
+      - name: Build and verify native TUI binary
+        run: |
+          mkdir -p bin
+          npm --prefix tui run build
+          test -x bin/agentdrive-tui
+          file bin/agentdrive-tui
+          codesign --verify --verbose=2 bin/agentdrive-tui
+          ls -lh bin/agentdrive-tui
+
+      - name: Verify macOS File Provider Swift sources compile
+        run: |
+          swiftc -O macos/fileprovider/HostApp.swift -o /tmp/AgentDrive
+          swiftc -O \
+            -module-name AgentDriveFileProvider \
+            -application-extension \
+            -Xlinker -e -Xlinker _NSExtensionMain \
+            -framework FileProvider \
+            -framework UniformTypeIdentifiers \
+            -framework Foundation \
+            macos/fileprovider/Extension.swift \
+            -o /tmp/AgentDriveFileProvider
+          rm -f /tmp/AgentDrive /tmp/AgentDriveFileProvider

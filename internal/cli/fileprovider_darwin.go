@@ -474,33 +474,79 @@ func runNativeFileProviderMount(
 	return shutErr
 }
 
+func nativeCloudStorageDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, "Library", "CloudStorage")
+}
+
+func isNativeFileProviderInstalled() bool {
+	appPath, err := nativeAppBundlePath()
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(nativeHostExecutable(appPath))
+	return err == nil
+}
+
+func queryNativeFileProviderStatus(ctx context.Context) (NativeFileProviderStatus, error) {
+	status := NativeFileProviderStatus{
+		Supported:       true,
+		Installed:       false,
+		CloudStorageDir: nativeCloudStorageDir(),
+		Domains:         []NativeDomainStatus{},
+	}
+	appPath, err := nativeAppBundlePath()
+	if err != nil {
+		return status, err
+	}
+	status.AppPath = appPath
+	if _, err := os.Stat(nativeHostExecutable(appPath)); err != nil {
+		return status, nil
+	}
+	status.Installed = true
+
+	res, err := runNativeHost(ctx, appPath, "--list")
+	if err != nil {
+		return status, err
+	}
+	for _, d := range res.Domains {
+		status.Domains = append(status.Domains, NativeDomainStatus{
+			ID:             d.ID,
+			DisplayName:    d.DisplayName,
+			UserEnabled:    d.UserEnabled,
+			IsDisconnected: d.IsDisconnected,
+			URL:            d.URL,
+		})
+	}
+	return status, nil
+}
+
 func newMountNativeSubcmds(st *rootState) []*cobra.Command {
 	statusCmd := &cobra.Command{
 		Use:   "native-status",
 		Short: "List registered macOS File Provider domains and their CloudStorage paths",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			appPath, err := nativeAppBundlePath()
-			if err != nil {
-				return err
-			}
-			if _, err := os.Stat(nativeHostExecutable(appPath)); err != nil {
-				fmt.Fprintln(cmd.OutOrStdout(), "AgentDrive.app is not installed yet. Run `agentdrive mount --native` first.")
-				return nil
-			}
-			res, err := runNativeHost(runContext(cmd), appPath, "--list")
+			status, err := queryNativeFileProviderStatus(runContext(cmd))
 			if err != nil {
 				return err
 			}
 			if st.jsonOut {
-				return st.printJSON(cmd.OutOrStdout(), res.Domains)
+				return st.printJSON(cmd.OutOrStdout(), status)
 			}
-			if len(res.Domains) == 0 {
+			if !status.Installed {
+				fmt.Fprintln(cmd.OutOrStdout(), "AgentDrive.app is not installed yet. Run `agentdrive mount --native` first.")
+				return nil
+			}
+			if len(status.Domains) == 0 {
 				fmt.Fprintln(cmd.OutOrStdout(), "No File Provider domains registered.")
 				return nil
 			}
 			tw := newTabWriter(cmd.OutOrStdout())
 			fmt.Fprintln(tw, "DOMAIN\tDISPLAY\tENABLED\tPATH")
-			for _, d := range res.Domains {
+			for _, d := range status.Domains {
 				fmt.Fprintf(tw, "%s\t%s\t%v\t%s\n", d.ID, d.DisplayName, d.UserEnabled, d.URL)
 			}
 			return tw.Flush()
@@ -534,11 +580,21 @@ func newMountNativeSubcmds(st *rootState) []*cobra.Command {
 			} else {
 				return errors.New("specify an account name or pass --all")
 			}
+			removed := make([]string, 0, len(targets))
 			for _, id := range targets {
 				if _, err := runNativeHost(runContext(cmd), appPath, "--remove", id); err != nil {
 					return fmt.Errorf("remove domain %q: %w", id, err)
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "Removed File Provider domain %q\n", id)
+				removed = append(removed, id)
+				if !st.jsonOut {
+					fmt.Fprintf(cmd.OutOrStdout(), "Removed File Provider domain %q\n", id)
+				}
+			}
+			if st.jsonOut {
+				return st.printJSON(cmd.OutOrStdout(), map[string]any{
+					"removed":  removed,
+					"app_path": appPath,
+				})
 			}
 			return nil
 		},

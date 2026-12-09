@@ -14,9 +14,11 @@ import (
 
 const (
 	ServerName      = "agentdrive"
-	ServerVersion   = "0.1.0"
 	ProtocolVersion = "2024-11-05"
 )
+
+// ServerVersion is reported in MCP initialize serverInfo and synced with cli.Version.
+var ServerVersion = "0.2.0"
 
 // Server implements a JSON-RPC 2.0 MCP server over stdio.
 type Server struct {
@@ -214,7 +216,7 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 		var args struct {
 			Target   string `json:"target"`
 			MaxDepth int    `json:"max_depth"`
-			Limit    int    `json:"limit"`
+			Limit    *int   `json:"limit"`
 		}
 		if err := json.Unmarshal(rawArgs, &args); err != nil {
 			return errToolResult(err)
@@ -222,7 +224,11 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 		if args.Target == "" {
 			args.Target = "/"
 		}
-		res, err := s.app.Tree(ctx, args.Target, args.MaxDepth, args.Limit)
+		limit := 500
+		if args.Limit != nil {
+			limit = *args.Limit
+		}
+		res, err := s.app.Tree(ctx, args.Target, args.MaxDepth, limit)
 		return encodeToolResult(res, err)
 
 	case "drive_stat":
@@ -527,7 +533,7 @@ func toolCatalog() []toolDefinition {
 				"properties": map[string]any{
 					"target":    map[string]any{"type": "string", "description": "Root folder target (default '/')"},
 					"max_depth": map[string]any{"type": "integer", "description": "Maximum depth (0 = unlimited)"},
-					"limit":     map[string]any{"type": "integer", "description": "Maximum items (default 500)"},
+					"limit":     map[string]any{"type": "integer", "description": "Maximum items (default 500; 0 = unlimited)"},
 				},
 			},
 		},

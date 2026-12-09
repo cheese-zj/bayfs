@@ -12,6 +12,10 @@ func inspectMountPoint(_ string) (isMounted bool, healthy bool) {
 	return false, true
 }
 
+func listActiveWebDAVMounts(_ context.Context) []WebDAVMountInfo {
+	return []WebDAVMountInfo{}
+}
+
 func mountWebDAVBackend(_ context.Context, spec webdavMountSpec) (bool, string, func() error, error) {
 	if spec.MountPoint != "" {
 		fmt.Fprintf(spec.ErrOut, "Note: automatic --mount-point is supported on macOS and Linux; mount %s manually on %s.\n", spec.URL, runtime.GOOS)
