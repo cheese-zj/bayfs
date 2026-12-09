@@ -149,8 +149,7 @@ npx skills add cheese-zj/agentdrive --skill agentdrive-organizer -a claude-code
 - **Prerequisite:** `go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest`
 
 **`agentdrive-organizer` (`skills/agentdrive-organizer/SKILL.md`)**
-- **Summary:** Four-stage Drive cleanup playbook (`Scout -> Taxonomist -> Adversarial Verifier -> Reversible Executor`). Keeps read-only reconnaissance separate from plan compilation, enforces a 4 KB content-peeking cap on ambiguous Docs/text only (0 B downloaded for large videos/binaries), validates strict `plan.json` schemas offline (`DisallowUnknownFields`), requires `--dry-run`, and outputs a before/after audit plus the exact rollback command.
-- **Verified clean-room result (`demos/meta-organizer/EVALUATION.md`):** On a fresh subagent against the `hard` sandbox (23 items including a 420 MB duplicate `.mov`), pairing this skill with the upgraded binary cut Stage 1 discovery from 12+ `ls` calls and 4 schema probes down to 4 local SQLite calls, passed `plan validate` on the first attempt with 0 guesswork, reclaimed 440,402,228 B (420 MB) while downloading 0 B of the video, and matched 34/34 operations in rollback dry-run with 100% post-rollback state parity.
+- **Summary:** Four-stage Drive cleanup playbook (`Scout -> Taxonomist -> Adversarial Verifier -> Reversible Executor`). Keeps read-only reconnaissance separate from plan compilation, enforces a 4 KB content-peeking cap on ambiguous Docs/text only, validates strict `plan.json` schemas offline (`DisallowUnknownFields`), requires `--dry-run`, and outputs a before/after audit plus the exact rollback command.
 
 ---
 
@@ -180,26 +179,21 @@ So I structured `agentdrive` around four architectural invariants:
 1. **Local SQLite metadata via the Drive Changes API:** `modernc.org/sqlite` (zero CGo) caches paths, sizes, MD5 hashes, MIME types, and parent links per account. `tree`, `ls`, `stat`, `audit`, and offline filename search run locally in milliseconds with zero blob downloads. Full-text search uses Drive's server-side search API without pulling files.
 2. **Isolated by default (`drive.file`):** New accounts default to `agent-disk` mode, which only exposes an app-created `AgentDrive/` folder. Your personal Drive stays invisible unless you explicitly add an account with `--mode readonly` or `--mode full`. One private BYO Google Cloud Desktop App OAuth client works across all your accounts (no CASA audit, no third-party token relay, no shared rate limits).
 3. **Strict declarative plans + atomic rollback journals:** Instead of letting an agent run ad-hoc `mv` and `rm` loops, bulk cleanup compiles to a single `plan.json` (`mkdir`, `move`, `trash_duplicate`, `trash_empty_folder`), validates offline against SQLite invariants, previews via `--dry-run`, executes with trash-only deletes, and records an atomic rollback journal (`agentdrive plan rollback <journal.json>`).
-4. **Git-like local workspaces + optional Finder mount & TUI:** `workspace bind/pull/status/diff/push` materialises files locally with `--max-size` guards and MD5/timestamp conflict checks. For human browsing, there is a 6-tab interactive terminal UI built on Vercel Labs `tui` (`0.4.1`) with a guided onboarding wizard, Explorer, DaisyDisk-style storage treemap, 1-click dedupe/rollback, Mount & Sync, Multi-Account Search, and fuzzy `Ctrl+K` palette. On macOS, `agentdrive mount --native` compiles a small embedded Swift File Provider extension (`~/Applications/AgentDrive.app`) that mounts directly under Finder Locations (`~/Library/CloudStorage`) with zero kernel extensions, alongside a kext-free WebDAV fallback.
+4. **Git-like local workspaces + optional desktop mounts & TUI:** `workspace bind/pull/status/diff/push` materialises files locally with `--max-size` guards and MD5/timestamp conflict checks. For human browsing, there is a 6-tab interactive terminal UI with a guided setup wizard, Explorer, storage treemap, 1-click dedupe/rollback, Mount & Sync, Multi-Account Search, and fuzzy `Ctrl+K` palette. On macOS, `agentdrive mount --native` compiles a small embedded Swift File Provider extension (`~/Applications/AgentDrive.app`) that mounts directly under Finder Locations (`~/Library/CloudStorage`) with zero kernel extensions, alongside macOS and Linux WebDAV mounting (`mount_webdav`, GVfs `gio mount`, or `mount.davfs`).
 
-**One concrete lesson from clean-room agent testing:**
-I ran a two-round evaluation using fresh isolated subagents with zero prior context and zero Go source access (`demos/meta-organizer/EVALUATION.md`). In Round 1, the subagent hallucinated `"dest"` instead of `"to_folder"` in `plan.json`. Standard Go `json.Unmarshal` silently ignored the unknown field and moved the file to `/`. Switching to strict `DisallowUnknownFields` decoding, exposing `plan schema` + full MCP `inputSchema`, adding local `drive_tree`, and pairing it with a 4-stage Agent Skill (`Scout -> Taxonomist -> Verifier -> Executor`) changed Round 2 on a harder 23-item sandbox (including a 420 MB duplicate `.mov`) to:
-
-- 4 local SQLite discovery calls (down from 12+ `ls` calls and 4 blind schema probes)
-- First-try `plan validate` pass with zero guesswork
-- 0 B of the 420 MB `.mov` downloaded; 440,402,228 B (420 MB) reclaimed via MD5 deduplication
-- 34/34 exact 1-for-1 fidelity on `plan rollback --dry-run` and 100% post-rollback state parity across all 21 items
+**One small schema lesson while testing with agents:**
+Early on, an agent wrote `"dest"` instead of `"to_folder"` in `plan.json`. Standard Go `json.Unmarshal` silently ignored the unknown field and moved the file to `/`. Switching to strict `DisallowUnknownFields` decoding and exposing the full plan JSON schema in `plan schema` and MCP `inputSchema` prevented that whole class of silent mis-moves.
 
 **Honest trade-offs:**
 - Connecting real Google accounts requires a one-time ~2-minute BYO OAuth Desktop client setup in Google Cloud Console (`agentdrive auth setup` or the TUI wizard guides you through it and auto-imports `client_secret_*.json` from `~/Downloads`).
-- The Go CLI and 18-tool MCP server are a single binary with zero runtime dependencies, but the optional interactive TUI currently requires Node 24+.
-- Native File Provider (`--native`) is macOS-only and needs Xcode Command Line Tools (`swiftc`) once to compile the local extension. Linux and Windows users can use the CLI, MCP server, or WebDAV loopback.
+- The Go CLI and 18-tool MCP server ship as a single static binary for macOS and Linux (`arm64`/`amd64`), while the optional interactive TUI currently requires Node 24+.
+- Native File Provider (`--native`) is macOS-only and needs Xcode Command Line Tools (`swiftc`) once to compile the local extension. Linux users get GVfs (`gio mount`), `mount.davfs`, or loopback WebDAV, plus the full CLI and MCP server.
 - Google Docs/Sheets/Slides export cleanly as Markdown/CSV/text for reading, but structured in-place editing of Workspace document trees is not built yet.
 
 If you want to poke at the CLI, audit engine, 18-tool MCP server, or TUI without touching Google OAuth, there is an offline sandbox seeded in 10 seconds:
 
 ```bash
-go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest
+curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
 agentdrive demo seed /tmp/agentdrive-demo --scenario hard
 export AGENTDRIVE_CONFIG_DIR="/tmp/agentdrive-demo/config"
 export AGENTDRIVE_DATA_DIR="/tmp/agentdrive-demo/data"
@@ -392,12 +386,13 @@ Attach a 30–45 second screen capture to Post 1 showing:
 >
 > agentdrive syncs SQLite via Changes API, isolates agents in AgentDrive/ (drive.file), and runs strict plan.json rollbacks.
 
-### Post 3 (Clean-Room Eval & Install)
+### Post 3 (Install & Offline Demo)
 
-> Clean-room eval (23-item Drive): 4 local SQLite calls, 0 B of 420 MB .mov downloaded, 420 MB reclaimed, 34/34 rollback fidelity.
+> Install prebuilt macOS & Linux binaries:
+> curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
 >
 > Try offline (zero OAuth): agentdrive demo seed
-> BYO OAuth takes ~2 min once; TUI needs Node 24+.
+> BYO OAuth takes ~2 min once; optional TUI needs Node 24+.
 >
 > https://cheese-zj.github.io/agentdrive/
 
@@ -425,12 +420,12 @@ Reject copy containing:
 - Infomercial openings: `"Say goodbye to..."`, `"In today's..."`
 - Excessive em-dashes (`—`): prefer full stops, colons, parentheses, or commas. Keep em-dash count near zero in prose.
 - Emoji bullet spam: do not prefix feature bullets or headings with decorative emojis.
-- Unverifiable adjectives: replace claims like "fast" or "safe" with measurable facts ("queries local SQLite with zero network calls", "trash-only deletes with MD5 conflict checks", "0 B of 420 MB `.mov` downloaded").
+- Unverifiable adjectives: replace claims like "fast" or "safe" with concrete behaviour ("queries local SQLite with zero network calls", "trash-only deletes with MD5 conflict checks").
 
 ### Check 3: Honest Engineering Balance
 
 - State concrete prerequisites and trade-offs explicitly (one-time ~2-min BYO OAuth setup, Node 24+ for the optional TUI, macOS + `swiftc` for `--native` File Provider, metadata-only SQLite index, read-only Workspace exports).
-- Cite exact tool names, CLI flags, file paths, and measured numbers from `demos/meta-organizer/EVALUATION.md` and `internal/mcp/server.go`.
+- Cite exact tool names, CLI flags, and file paths verified against `internal/mcp/server.go`.
 
 ### Check 4: Spelling & Style Consistency
 

@@ -143,8 +143,8 @@ You can also run `agentdrive tui` directly and press `d` on the Welcome screen t
 | Guided Setup Studio & OAuth Radar | Explorer & Live Google Doc Preview |
 |---|---|
 | ![Guided Setup Studio with live Downloads OAuth radar](assets/screenshot-onboarding.png) | ![Multi-account Explorer with live Google Doc Markdown preview](assets/screenshot-explorer.png) |
-| **DaisyDisk Storage Treemap** | **Dedupe, Plan Review & 1-Click Rollback** |
-| ![DaisyDisk storage treemap over local SQLite metadata](assets/screenshot-treemap.png) | ![1-click dedupe plan review and rollback studio](assets/screenshot-dedupe.png) |
+| **Storage Treemap** | **Dedupe, Plan Review & 1-Click Rollback** |
+| ![Storage treemap over local SQLite metadata](assets/screenshot-treemap.png) | ![1-click dedupe plan review and rollback studio](assets/screenshot-dedupe.png) |
 
 - **Declarative Drive Organiser + Atomic Rollback (`audit` + `plan`):** Compiles `mkdir`, `move`, `trash_duplicate`, and `trash_empty_folder` actions into `plan.json`. Enforces strict JSON decoding (`DisallowUnknownFields`), offline validation (`plan validate`), `--dry-run` simulation, and atomic rollback journals (`plan rollback`).
 - **Git-Like Local Workspaces (`workspace bind / pull / status / diff / push`):** Materialise selected remote folders locally so agents and developers can run `python`, `duckdb`, `rg`, or `ffmpeg` on real files. Enforces `--max-size` caps (250 MB default), offline unified diffs, MD5/modified-time conflict checks before push, default `.agentdriveignore` exclusions, and trash-only deletes.
@@ -205,20 +205,6 @@ flowchart LR
   Cache <--> API
 ```
 
-## Clean-Room Evaluation Numbers
-
-Two rounds of clean-room evaluation ran fresh isolated subagents (zero prior conversation context, zero Go source inspection) against seeded Drive sandboxes. Round 2 targeted the `hard` sandbox (`23` items including a `420 MB` duplicate `.mov`, nested duplicate receipts, colliding `budget.csv` files, untitled Docs/Sheets, and `4` empty or legacy folders):
-
-| Metric | Round 1 (Baseline, `messy`) | Round 2 (Upgraded, `hard`) |
-|---|---|---|
-| Metadata discovery calls (Stage 1) | 12+ `ls` calls + 4 schema probes | **4 local calls** (`accounts`, `tree`, `audit`) |
-| Oversized video downloaded | 0 B | **0 B** (of 420 MB `.mov`) |
-| Duplicate storage reclaimed | 232 B | **440,402,228 B (420 MB)** |
-| `plan rollback --dry-run` parity | 0/13 created folders predicted | **34/34 exact 1-for-1 fidelity** |
-| Unknown JSON key handling | Silently passed and moved to `/` | **Rejected cleanly (`DisallowUnknownFields`, exit 1)** |
-
-Read the full methodology and all 12 metrics in [demos/meta-organizer/EVALUATION.md](demos/meta-organizer/EVALUATION.md).
-
 ## Honest Trade-Offs
 
 - **One-time BYO OAuth setup (~2 minutes):** You create one private Google Cloud Desktop App OAuth client (guided by `agentdrive tui --setup` or `agentdrive auth setup` with live `~/Downloads` detection). Once imported, that single client authenticates every Google account you connect, with no third-party token broker, CASA audit, or shared API quota.
@@ -235,4 +221,3 @@ Read the full methodology and all 12 metrics in [demos/meta-organizer/EVALUATION
 - Core agent skill: [skills/agentdrive/SKILL.md](skills/agentdrive/SKILL.md)
 - Meta-prompting Drive organiser playbook: [skills/agentdrive-organizer/SKILL.md](skills/agentdrive-organizer/SKILL.md)
 - Meta-organiser demo walkthrough: [demos/meta-organizer/README.md](demos/meta-organizer/README.md)
-- Clean-room multi-agent evaluation report: [demos/meta-organizer/EVALUATION.md](demos/meta-organizer/EVALUATION.md)

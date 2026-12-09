@@ -126,35 +126,13 @@ When you still want Finder browsing alongside an agent workflow, `agentdrive mou
 | | `drive_plan_apply` | Drive API (`rw` gate) | Dry-runs or executes a validated plan (`mkdir`, `move`, `trash_duplicate`, `trash_empty_folder`) and writes an atomic rollback journal. |
 | | `drive_plan_rollback` | Drive API (`rw` gate) | Previews (`dry_run`) or reverses every operation recorded in a rollback journal. |
 
-## Clean-Room Evaluation Results
-
-To verify agent reliability without prompt leakage, we evaluated `agentdrive` across two rounds using fresh isolated subagents with zero prior conversation context and zero Go source inspection (full methodology in [demos/meta-organizer/EVALUATION.md](../demos/meta-organizer/EVALUATION.md)).
-
-Round 2 ran against the `hard` offline sandbox (`23` items including a `420 MB` duplicate `.mov`, nested duplicate receipts, colliding `budget.csv` files, untitled Google Docs/Sheets, and `4` legacy/emptied folders):
-
-| Metric | Round 1 (Baseline, `messy`) | Round 2 (Upgraded, `hard`) |
-|---|---|---|
-| First-try `plan validate` pass | No (required 4 blind schema probes) | **Yes (0 guesswork)** |
-| Metadata discovery calls (Stage 1) | 12+ `ls` calls + 4 schema probes | **4 local SQLite calls** (`accounts`, `tree`, `audit`) |
-| Oversized video bytes downloaded | 0 B | **0 B** (of 420 MB `.mov`) |
-| Duplicate storage reclaimed | 232 B | **440,402,228 B (420 MB)** |
-| Final duplicates / collisions / loose / clutter / empty folders | 0 / 0 / 0 / 0 / 2 | **0 / 0 / 0 / 0 / 0** |
-| `plan rollback --dry-run` fidelity | 0/13 created folders predicted | **34/34 exact 1-for-1 fidelity** |
-| Post-rollback state parity | Exact match | **Exact match (all 21 items)** |
-| Unknown JSON key handling | Silently passed and moved to `/` | **Rejected cleanly (`DisallowUnknownFields`, exit 1)** |
-
-Two empirical findings stand out:
-
-1. **Strict schema decoding beats silent defaults for LLMs:** In Round 1, an agent wrote `"dest"` instead of `"to_folder"`. Standard Go `json.Unmarshal` silently ignored the unknown key and moved the file to `/`. Enabling `DisallowUnknownFields` plus exposing the full plan JSON schema in both `agentdrive plan schema` and MCP `inputSchema` eliminated that failure mode.
-2. **One local SQLite `tree` call replaces repeated folder walks:** Moving hierarchy discovery into SQLite cut Stage 1 from 12+ `ls` calls and 4 schema probes down to 4 local calls, while MD5 deduplication reclaimed 420 MB without downloading a single byte of the video.
-
 ## Honest Trade-Offs and Current Limitations
 
 Before adopting `agentdrive`, weigh these real constraints:
 
 - **One-time BYO OAuth setup (~2 minutes):** You create one private Google Cloud Desktop App OAuth client (guided by `agentdrive auth setup` or the in-TUI onboarding wizard, with automatic detection of `client_secret_*.json` in `~/Downloads`). The upside is zero third-party token brokers, no CASA security audit, and no shared API rate limits across all your accounts. The downside is a one-time setup step in Google Cloud Console.
-- **Interactive TUI requires Node 24+:** The 6-tab TUI (`agentdrive tui`) is built on Vercel Labs `tui` (`0.4.1`) and currently requires Node 24+. The Go CLI and 18-tool MCP server are completely standalone and need no Node runtime.
-- **Native File Provider is macOS-only:** `agentdrive mount --native` compiles the embedded Swift extension locally using Xcode Command Line Tools (`swiftc`) into `~/Applications/AgentDrive.app`. On Linux and Windows, use the WebDAV loopback server, the CLI, or the MCP server.
+- **Interactive TUI requires Node 24+:** The 6-tab terminal UI (`agentdrive tui`) currently requires Node 24+. The Go CLI and 18-tool MCP server are completely standalone and need no Node runtime.
+- **Native File Provider is macOS-only:** `agentdrive mount --native` compiles the embedded Swift extension locally using Xcode Command Line Tools (`swiftc`) into `~/Applications/AgentDrive.app`. On Linux, use `agentdrive mount` (GVfs `gio mount`, `mount.davfs`, or loopback WebDAV), the CLI, or the MCP server.
 - **Metadata-only local index:** SQLite stores paths, sizes, MD5 hashes, MIME types, and timestamps, not full-text file bodies. Full-text search uses Google Drive's server-side search index (`drive_search`); offline `--local` search matches filenames and paths.
 - **Read-only Workspace document exports:** Google Docs, Sheets, and Slides export cleanly to Markdown, CSV, and plain text for reading, but structured in-place editing of native Workspace document trees is not yet implemented.
 
