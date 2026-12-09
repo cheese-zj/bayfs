@@ -74,7 +74,7 @@
         <a href="#why-mcp">Comparison</a>
         <a href="#install">Quickstart</a>
         <a href="#mcp-tools">MCP Tools</a>
-        <a href="#benchmarks">Benchmarks</a>
+        <a href="#safety">Safety</a>
       </nav>
 
       <a class="github-link" href="https://github.com/cheese-zj/agentdrive" target="_blank" rel="noopener noreferrer">
@@ -698,86 +698,6 @@ agentdrive tui</code></pre>
       </div>
     </section>
 
-    <!-- Verified Clean-Room Benchmark -->
-    <section class="section" id="benchmarks">
-      <div class="container">
-        <div class="section-head">
-          <h2>Verified clean-room agent benchmark</h2>
-          <p class="section-desc">
-            Measured with an isolated subagent given zero prior context and zero source access on the 23-item multi-account sandbox. Full logs in
-            <a href="https://github.com/cheese-zj/agentdrive/blob/main/demos/meta-organizer/EVALUATION.md" target="_blank" rel="noopener noreferrer">EVALUATION.md</a>.
-          </p>
-        </div>
-
-        <div class="metrics-strip">
-          <div class="metric-cell">
-            <div class="metric-value metric-good">0 B</div>
-            <div class="metric-label">Video bytes downloaded</div>
-            <p class="metric-sub">420 MB duplicate <code>.mov</code> deduplicated via metadata</p>
-          </div>
-          <div class="metric-cell">
-            <div class="metric-value">420 MB</div>
-            <div class="metric-label">Duplicate storage reclaimed</div>
-            <p class="metric-sub">Exact MD5 duplicate moved safely to Trash</p>
-          </div>
-          <div class="metric-cell">
-            <div class="metric-value">4 calls</div>
-            <div class="metric-label">SQLite discovery calls</div>
-            <p class="metric-sub">Down from 12+ <code>ls</code> calls and 4 schema probes</p>
-          </div>
-          <div class="metric-cell">
-            <div class="metric-value metric-good">34 / 34</div>
-            <div class="metric-label">Rollback dry-run accuracy</div>
-            <p class="metric-sub">Exact 1-for-1 undo prediction and state parity</p>
-          </div>
-          <div class="metric-cell">
-            <div class="metric-value">0 probes</div>
-            <div class="metric-label">First-try plan validation</div>
-            <p class="metric-sub">Strict schema rejects unknown keys before apply</p>
-          </div>
-        </div>
-
-        <div class="eval-table-wrap">
-          <table class="eval-table">
-            <thead>
-              <tr>
-                <th scope="col">Evaluation metric</th>
-                <th scope="col">Round 1 (Baseline)</th>
-                <th scope="col">Round 2 (Hard sandbox)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">First-try <code>plan validate</code> pass</th>
-                <td class="val-muted">No (4 blind schema probes)</td>
-                <td class="val-good">Yes (0 probes)</td>
-              </tr>
-              <tr>
-                <th scope="row">Metadata discovery calls</th>
-                <td class="val-muted">12+ <code>ls</code> calls and 4 probes</td>
-                <td class="val-good">4 local SQLite calls</td>
-              </tr>
-              <tr>
-                <th scope="row">Remaining duplicates / collisions / empty folders</th>
-                <td class="val-muted">0 / 0 / 2</td>
-                <td class="val-good">0 / 0 / 0</td>
-              </tr>
-              <tr>
-                <th scope="row">Unknown JSON key handling (<code>"dest"</code>)</th>
-                <td class="val-muted">Silently ignored</td>
-                <td class="val-good">Rejected cleanly (exit 1)</td>
-              </tr>
-              <tr>
-                <th scope="row"><code>plan rollback --dry-run</code> accuracy</th>
-                <td class="val-muted">0 / 13 created folders predicted</td>
-                <td class="val-good">34 / 34 exact parity</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
     <!-- Safety Boundaries -->
     <section class="section" id="safety">
       <div class="container">
@@ -832,7 +752,6 @@ agentdrive tui</code></pre>
         <a href="install.sh">install.sh</a>
         <a href="https://github.com/cheese-zj/agentdrive/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">ARCHITECTURE.md</a>
         <a href="https://github.com/cheese-zj/agentdrive/blob/main/skills/agentdrive/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md</a>
-        <a href="https://github.com/cheese-zj/agentdrive/blob/main/demos/meta-organizer/EVALUATION.md" target="_blank" rel="noopener noreferrer">EVALUATION.md</a>
         <a href="https://github.com/cheese-zj/agentdrive/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
       </nav>
     </div>
