@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/jameszhao/agentdrive/internal/cli"
+	"github.com/cheese-zj/agentdrive/internal/cli"
 )
 
 func main() {

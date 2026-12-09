@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jameszhao/agentdrive/internal/config"
-	"github.com/jameszhao/agentdrive/internal/drive"
-	"github.com/jameszhao/agentdrive/internal/index"
+	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/agentdrive/internal/index"
 )
 
 const PlanVersion = 1

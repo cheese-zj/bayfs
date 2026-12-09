@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jameszhao/agentdrive/internal/config"
-	"github.com/jameszhao/agentdrive/internal/drive"
-	"github.com/jameszhao/agentdrive/internal/index"
+	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/agentdrive/internal/index"
 )
 
 func setupTestEnv(t *testing.T) (context.Context, config.Account, *index.Store, *drive.FakeBackend, *drive.File) {

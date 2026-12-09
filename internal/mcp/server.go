@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/jameszhao/agentdrive/internal/app"
-	"github.com/jameszhao/agentdrive/internal/organize"
-	"github.com/jameszhao/agentdrive/internal/workspace"
+	"github.com/cheese-zj/agentdrive/internal/app"
+	"github.com/cheese-zj/agentdrive/internal/organize"
+	"github.com/cheese-zj/agentdrive/internal/workspace"
 )
 
 const (

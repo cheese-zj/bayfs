@@ -8,9 +8,9 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"github.com/jameszhao/agentdrive/internal/app"
-	"github.com/jameszhao/agentdrive/internal/config"
-	"github.com/jameszhao/agentdrive/internal/mcp"
+	"github.com/cheese-zj/agentdrive/internal/app"
+	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/agentdrive/internal/mcp"
 	"github.com/spf13/cobra"
 )
 

@@ -249,6 +249,53 @@ func copyWithLimit(dst io.Writer, data []byte, maxBytes int64) (int64, bool, err
 	return n, truncated, err
 }
 
+func (f *FakeBackend) OpenDownload(_ context.Context, id string, start, end int64) (io.ReadCloser, int64, error) {
+	f.mu.Lock()
+	meta, ok := f.files[id]
+	data := append([]byte(nil), f.contents[id]...)
+	f.mu.Unlock()
+
+	if !ok {
+		return nil, 0, fmt.Errorf("file %q not found", id)
+	}
+	if meta.IsFolder() {
+		return nil, 0, errors.New("cannot download folder")
+	}
+	if meta.IsGoogleNative() {
+		return nil, 0, errors.New("google native document requires Export")
+	}
+	total := int64(len(data))
+	if start < 0 {
+		start = 0
+	}
+	if start > total {
+		start = total
+	}
+	if end < 0 || end >= total {
+		end = total - 1
+	}
+	var slice []byte
+	if start <= end && total > 0 {
+		slice = data[start : end+1]
+	}
+	return io.NopCloser(bytes.NewReader(slice)), int64(len(slice)), nil
+}
+
+func (f *FakeBackend) OpenExport(_ context.Context, id, exportMime string) (io.ReadCloser, error) {
+	f.mu.Lock()
+	exps, ok := f.exports[id]
+	var data []byte
+	if ok {
+		data = append([]byte(nil), exps[exportMime]...)
+	}
+	f.mu.Unlock()
+
+	if !ok || data == nil {
+		return nil, fmt.Errorf("export %q not available for %q", exportMime, id)
+	}
+	return io.NopCloser(bytes.NewReader(data)), nil
+}
+
 func (f *FakeBackend) Download(_ context.Context, id string, w io.Writer, maxBytes int64) (int64, bool, error) {
 	f.mu.Lock()
 	meta, ok := f.files[id]

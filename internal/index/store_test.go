@@ -3,10 +3,13 @@ package index
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
-	"github.com/jameszhao/agentdrive/internal/drive"
+	"github.com/cheese-zj/agentdrive/internal/drive"
 )
 
 func TestSyncResolveDuplicateAndIncremental(t *testing.T) {
@@ -93,5 +96,76 @@ func TestSyncResolveDuplicateAndIncremental(t *testing.T) {
 	}
 	if len(hits) != 1 || hits[0].Path != "/notes/plan.md" {
 		t.Fatalf("FindLocal unexpected hits: %+v", hits)
+	}
+}
+
+type slowChangesBackend struct {
+	drive.Backend
+	delay time.Duration
+}
+
+func (s *slowChangesBackend) ListChanges(ctx context.Context, pageToken string) (*drive.ListChangesResult, error) {
+	time.Sleep(s.delay)
+	return s.Backend.ListChanges(ctx, pageToken)
+}
+
+func TestRecursiveMarkTrashedAndNonBlockingWALSync(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "index.db")
+	store, err := Open(dbPath)
+	if err != nil {
+		t.Fatalf("Open file db: %v", err)
+	}
+	defer store.Close()
+
+	fb := drive.NewFakeBackend("wal@example.com", 5*1024*1024*1024*1024)
+	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	parent, _ := fb.EnsureFolder(ctx, root.ID, "Projects")
+	child, _ := fb.EnsureFolder(ctx, parent.ID, "Sub")
+	leaf, _ := fb.UploadNew(ctx, child.ID, "deep.txt", "text/plain", strings.NewReader("deep"))
+	_, _ = fb.UploadNew(ctx, root.ID, "keep.txt", "text/plain", strings.NewReader("keep"))
+
+	if _, err := store.SyncAccount(ctx, "personal", root.ID, root.Name, fb, true); err != nil {
+		t.Fatalf("full sync: %v", err)
+	}
+
+	// 1. Recursive MarkTrashed marks nested descendants trashed immediately.
+	if err := store.MarkTrashed("personal", parent.ID); err != nil {
+		t.Fatalf("MarkTrashed: %v", err)
+	}
+	if f, err := store.GetFile("personal", leaf.ID); err != nil || !f.Trashed {
+		t.Fatalf("expected nested descendant %s to be marked trashed; got f=%+v err=%v", leaf.ID, f, err)
+	}
+	if f, err := store.ResolvePath("personal", root.ID, "keep.txt"); err != nil || f.Trashed {
+		t.Fatalf("expected sibling keep.txt untouched; got f=%+v err=%v", f, err)
+	}
+
+	// 2. Concurrent readers MUST NOT block while SyncAccount waits on slow network ListChanges!
+	slow := &slowChangesBackend{Backend: fb, delay: 120 * time.Millisecond}
+	syncDone := make(chan error, 1)
+	go func() {
+		_, err := store.SyncAccount(ctx, "personal", root.ID, root.Name, slow, false)
+		syncDone <- err
+	}()
+	time.Sleep(15 * time.Millisecond)
+
+	start := time.Now()
+	var wg sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := store.ListChildrenAll("personal", root.ID); err != nil {
+				t.Errorf("concurrent ListChildrenAll failed during sync: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
+	readElapsed := time.Since(start)
+	if readElapsed > 80*time.Millisecond {
+		t.Fatalf("16 concurrent WAL reads stalled during network sync: took %v (want <80ms)", readElapsed)
+	}
+	if err := <-syncDone; err != nil {
+		t.Fatalf("slow incremental sync failed: %v", err)
 	}
 }

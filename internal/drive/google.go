@@ -5,6 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
+	"net"
+	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,20 +22,60 @@ import (
 const (
 	driveFileFields = "id, name, mimeType, size, md5Checksum, modifiedTime, trashed, parents, webViewLink, shared, ownedByMe"
 	driveListFields = googleapi.Field("nextPageToken, files(" + driveFileFields + ")")
+
+	smallUploadThreshold = 4 * 1024 * 1024 // < 4 MiB uses single-shot upload (zero 16 MiB chunk buffer)
+	largeUploadChunkSize = 8 * 1024 * 1024 // >= 4 MiB uses 8 MiB resumable chunks
+	maxRetryAttempts     = 4
 )
 
 // GoogleBackend implements Backend against the official Google Drive v3 API.
 type GoogleBackend struct {
-	svc *gd.Service
+	svc       *gd.Service
+	transport *http.Transport
 }
 
-// NewGoogleBackend constructs a GoogleBackend authenticated via tokenSource.
+// NewGoogleBackend constructs a GoogleBackend with a pooled HTTP/2 transport and automatic retries.
 func NewGoogleBackend(ctx context.Context, ts oauth2.TokenSource) (*GoogleBackend, error) {
-	svc, err := gd.NewService(ctx, option.WithTokenSource(ts))
+	baseTransport := &http.Transport{
+		Proxy: http.ProxyFromEnvironment,
+		DialContext: (&net.Dialer{
+			Timeout:   15 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          64,
+		MaxIdleConnsPerHost:   32,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+	}
+	httpClient := &http.Client{
+		Transport: &oauth2.Transport{
+			Source: ts,
+			Base:   baseTransport,
+		},
+	}
+
+	svc, err := gd.NewService(
+		ctx,
+		option.WithHTTPClient(httpClient),
+		option.WithTelemetryDisabled(),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("initialise google drive client: %w", err)
 	}
-	return &GoogleBackend{svc: svc}, nil
+	return &GoogleBackend{
+		svc:       svc,
+		transport: baseTransport,
+	}, nil
+}
+
+// CloseIdleConnections releases idle HTTP connections held by this backend.
+func (g *GoogleBackend) CloseIdleConnections() {
+	if g != nil && g.transport != nil {
+		g.transport.CloseIdleConnections()
+	}
 }
 
 func convertFile(f *gd.File) *File {
@@ -56,11 +101,88 @@ func convertFile(f *gd.File) *File {
 	}
 }
 
+func isRetryableDriveErr(err error) (bool, time.Duration) {
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false, 0
+	}
+	var gerr *googleapi.Error
+	if errors.As(err, &gerr) {
+		var retryAfter time.Duration
+		if gerr.Header != nil {
+			if ra := strings.TrimSpace(gerr.Header.Get("Retry-After")); ra != "" {
+				if secs, perr := strconv.Atoi(ra); perr == nil && secs > 0 && secs <= 30 {
+					retryAfter = time.Duration(secs) * time.Second
+				}
+			}
+		}
+		if gerr.Code == http.StatusTooManyRequests || (gerr.Code >= 500 && gerr.Code <= 599) {
+			return true, retryAfter
+		}
+		if gerr.Code == http.StatusForbidden {
+			for _, item := range gerr.Errors {
+				switch item.Reason {
+				case "rateLimitExceeded", "userRateLimitExceeded", "sharingRateLimitExceeded", "backendError":
+					return true, retryAfter
+				}
+			}
+		}
+		return false, 0
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return true, 0
+	}
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		return true, 0
+	}
+	msg := strings.ToLower(err.Error())
+	if strings.Contains(msg, "connection reset by peer") || strings.Contains(msg, "broken pipe") || strings.Contains(msg, "http2: server sent goaway") {
+		return true, 0
+	}
+	return false, 0
+}
+
+func doWithRetry[T any](ctx context.Context, fn func() (T, error)) (T, error) {
+	var zero T
+	var lastErr error
+	backoff := 200 * time.Millisecond
+
+	for attempt := 0; attempt < maxRetryAttempts; attempt++ {
+		if ctx.Err() != nil {
+			return zero, ctx.Err()
+		}
+		val, err := fn()
+		if err == nil {
+			return val, nil
+		}
+		lastErr = err
+		retryable, retryAfter := isRetryableDriveErr(err)
+		if !retryable || attempt == maxRetryAttempts-1 {
+			return zero, err
+		}
+		wait := backoff + time.Duration(rand.Int64N(int64(backoff/2)+1))
+		if retryAfter > wait {
+			wait = retryAfter
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return zero, ctx.Err()
+		case <-timer.C:
+		}
+		backoff *= 2
+	}
+	return zero, lastErr
+}
+
 func (g *GoogleBackend) About(ctx context.Context) (*Quota, error) {
-	res, err := g.svc.About.Get().
-		Context(ctx).
-		Fields("user(emailAddress, displayName), storageQuota(limit, usage, usageInDrive, usageInDriveTrash)").
-		Do()
+	res, err := doWithRetry(ctx, func() (*gd.About, error) {
+		return g.svc.About.Get().
+			Context(ctx).
+			Fields("user(emailAddress, displayName), storageQuota(limit, usage, usageInDrive, usageInDriveTrash)").
+			Do()
+	})
 	if err != nil {
 		return nil, fmt.Errorf("drive about: %w", err)
 	}
@@ -89,45 +211,55 @@ func (g *GoogleBackend) EnsureFolder(ctx context.Context, parentID, name string)
 			escapedName, MimeFolder)
 	}
 
-	res, err := g.svc.Files.List().
-		Context(ctx).
-		Q(q).
-		PageSize(5).
-		Fields(driveListFields).
-		SupportsAllDrives(true).
-		IncludeItemsFromAllDrives(true).
-		Do()
-	if err != nil {
-		return nil, fmt.Errorf("check folder %q: %w", name, err)
-	}
-	if len(res.Files) > 0 {
-		return convertFile(res.Files[0]), nil
-	}
+	// Re-check existence on every retry attempt so a dropped response after server-side
+	// creation never creates a duplicate folder.
+	fld, err := doWithRetry(ctx, func() (*gd.File, error) {
+		res, err := g.svc.Files.List().
+			Context(ctx).
+			Q(q).
+			PageSize(5).
+			Fields(driveListFields).
+			SupportsAllDrives(true).
+			IncludeItemsFromAllDrives(true).
+			Do()
+		if err != nil {
+			return nil, fmt.Errorf("check folder %q: %w", name, err)
+		}
+		if len(res.Files) > 0 {
+			return res.Files[0], nil
+		}
 
-	meta := &gd.File{
-		Name:     name,
-		MimeType: MimeFolder,
-	}
-	if parentID != "" && parentID != "root" {
-		meta.Parents = []string{parentID}
-	}
-	created, err := g.svc.Files.Create(meta).
-		Context(ctx).
-		Fields(googleapi.Field(driveFileFields)).
-		SupportsAllDrives(true).
-		Do()
+		meta := &gd.File{
+			Name:     name,
+			MimeType: MimeFolder,
+		}
+		if parentID != "" && parentID != "root" {
+			meta.Parents = []string{parentID}
+		}
+		created, err := g.svc.Files.Create(meta).
+			Context(ctx).
+			Fields(googleapi.Field(driveFileFields)).
+			SupportsAllDrives(true).
+			Do()
+		if err != nil {
+			return nil, fmt.Errorf("create folder %q: %w", name, err)
+		}
+		return created, nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("create folder %q: %w", name, err)
+		return nil, err
 	}
-	return convertFile(created), nil
+	return convertFile(fld), nil
 }
 
 func (g *GoogleBackend) GetFile(ctx context.Context, id string) (*File, error) {
-	f, err := g.svc.Files.Get(id).
-		Context(ctx).
-		Fields(googleapi.Field(driveFileFields)).
-		SupportsAllDrives(true).
-		Do()
+	f, err := doWithRetry(ctx, func() (*gd.File, error) {
+		return g.svc.Files.Get(id).
+			Context(ctx).
+			Fields(googleapi.Field(driveFileFields)).
+			SupportsAllDrives(true).
+			Do()
+	})
 	if err != nil {
 		return nil, fmt.Errorf("get file %q: %w", id, err)
 	}
@@ -138,17 +270,20 @@ func (g *GoogleBackend) ListAllFiles(ctx context.Context) ([]*File, error) {
 	var all []*File
 	pageToken := ""
 	for {
-		call := g.svc.Files.List().
-			Context(ctx).
-			Q("trashed = false").
-			PageSize(1000).
-			Fields(driveListFields).
-			SupportsAllDrives(true).
-			IncludeItemsFromAllDrives(true)
-		if pageToken != "" {
-			call = call.PageToken(pageToken)
-		}
-		res, err := call.Do()
+		tok := pageToken
+		res, err := doWithRetry(ctx, func() (*gd.FileList, error) {
+			call := g.svc.Files.List().
+				Context(ctx).
+				Q("trashed = false").
+				PageSize(1000).
+				Fields(driveListFields).
+				SupportsAllDrives(true).
+				IncludeItemsFromAllDrives(true)
+			if tok != "" {
+				call = call.PageToken(tok)
+			}
+			return call.Do()
+		})
 		if err != nil {
 			return nil, fmt.Errorf("list files: %w", err)
 		}
@@ -164,10 +299,12 @@ func (g *GoogleBackend) ListAllFiles(ctx context.Context) ([]*File, error) {
 }
 
 func (g *GoogleBackend) GetStartPageToken(ctx context.Context) (string, error) {
-	res, err := g.svc.Changes.GetStartPageToken().
-		Context(ctx).
-		SupportsAllDrives(true).
-		Do()
+	res, err := doWithRetry(ctx, func() (*gd.StartPageToken, error) {
+		return g.svc.Changes.GetStartPageToken().
+			Context(ctx).
+			SupportsAllDrives(true).
+			Do()
+	})
 	if err != nil {
 		return "", fmt.Errorf("get start page token: %w", err)
 	}
@@ -175,14 +312,16 @@ func (g *GoogleBackend) GetStartPageToken(ctx context.Context) (string, error) {
 }
 
 func (g *GoogleBackend) ListChanges(ctx context.Context, pageToken string) (*ListChangesResult, error) {
-	res, err := g.svc.Changes.List(pageToken).
-		Context(ctx).
-		PageSize(1000).
-		IncludeRemoved(true).
-		SupportsAllDrives(true).
-		IncludeItemsFromAllDrives(true).
-		Fields(googleapi.Field("nextPageToken, newStartPageToken, changes(fileId, removed, file(" + driveFileFields + "))")).
-		Do()
+	res, err := doWithRetry(ctx, func() (*gd.ChangeList, error) {
+		return g.svc.Changes.List(pageToken).
+			Context(ctx).
+			PageSize(1000).
+			IncludeRemoved(true).
+			SupportsAllDrives(true).
+			IncludeItemsFromAllDrives(true).
+			Fields(googleapi.Field("nextPageToken, newStartPageToken, changes(fileId, removed, file(" + driveFileFields + "))")).
+			Do()
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list changes: %w", err)
 	}
@@ -211,15 +350,17 @@ func (g *GoogleBackend) Search(ctx context.Context, text string, limit int) ([]*
 	esc := escapeDriveQuery(text)
 	q := fmt.Sprintf("trashed = false and (fullText contains '%s' or name contains '%s')", esc, esc)
 
-	res, err := g.svc.Files.List().
-		Context(ctx).
-		Q(q).
-		PageSize(int64(limit)).
-		OrderBy("modifiedTime desc").
-		Fields(driveListFields).
-		SupportsAllDrives(true).
-		IncludeItemsFromAllDrives(true).
-		Do()
+	res, err := doWithRetry(ctx, func() (*gd.FileList, error) {
+		return g.svc.Files.List().
+			Context(ctx).
+			Q(q).
+			PageSize(int64(limit)).
+			OrderBy("modifiedTime desc").
+			Fields(driveListFields).
+			SupportsAllDrives(true).
+			IncludeItemsFromAllDrives(true).
+			Do()
+	})
 	if err != nil {
 		return nil, fmt.Errorf("drive search: %w", err)
 	}
@@ -230,27 +371,100 @@ func (g *GoogleBackend) Search(ctx context.Context, text string, limit int) ([]*
 	return out, nil
 }
 
-func (g *GoogleBackend) Download(ctx context.Context, id string, w io.Writer, maxBytes int64) (int64, bool, error) {
-	resp, err := g.svc.Files.Get(id).
-		Context(ctx).
-		SupportsAllDrives(true).
-		Download()
+func (g *GoogleBackend) OpenDownload(ctx context.Context, id string, start, end int64) (io.ReadCloser, int64, error) {
+	resp, err := doWithRetry(ctx, func() (*http.Response, error) {
+		call := g.svc.Files.Get(id).
+			Context(ctx).
+			AcknowledgeAbuse(true).
+			SupportsAllDrives(true)
+		if start > 0 || end >= 0 {
+			if end >= start && end >= 0 {
+				call.Header().Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
+			} else if start > 0 {
+				call.Header().Set("Range", fmt.Sprintf("bytes=%d-", start))
+			}
+		}
+		return call.Download()
+	})
 	if err != nil {
-		return 0, false, fmt.Errorf("download file %q: %w", id, err)
+		return nil, 0, fmt.Errorf("download file %q: %w", id, err)
 	}
-	defer resp.Body.Close()
-	return copyLimited(w, resp.Body, maxBytes)
+	if start > 0 && resp.StatusCode != http.StatusPartialContent {
+		_ = resp.Body.Close()
+		return nil, 0, fmt.Errorf("download file %q range %d-%d: upstream returned HTTP %d instead of 206 Partial Content", id, start, end, resp.StatusCode)
+	}
+	return resp.Body, resp.ContentLength, nil
+}
+
+func (g *GoogleBackend) OpenExport(ctx context.Context, id, exportMime string) (io.ReadCloser, error) {
+	resp, err := doWithRetry(ctx, func() (*http.Response, error) {
+		return g.svc.Files.Export(id, exportMime).
+			Context(ctx).
+			Download()
+	})
+	if err != nil && exportMime == "text/markdown" {
+		// Fall back to plain text if Google Drive rejects markdown export for a specific doc.
+		var gerr *googleapi.Error
+		if errors.As(err, &gerr) && (gerr.Code == http.StatusBadRequest || gerr.Code == http.StatusUnsupportedMediaType) {
+			resp, err = doWithRetry(ctx, func() (*http.Response, error) {
+				return g.svc.Files.Export(id, "text/plain").
+					Context(ctx).
+					Download()
+			})
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("export file %q as %s: %w", id, exportMime, err)
+	}
+	return resp.Body, nil
+}
+
+func (g *GoogleBackend) Download(ctx context.Context, id string, w io.Writer, maxBytes int64) (int64, bool, error) {
+	rc, _, err := g.OpenDownload(ctx, id, 0, -1)
+	if err != nil {
+		return 0, false, err
+	}
+	defer rc.Close()
+	return copyLimited(w, rc, maxBytes)
 }
 
 func (g *GoogleBackend) Export(ctx context.Context, id, exportMime string, w io.Writer, maxBytes int64) (int64, bool, error) {
-	resp, err := g.svc.Files.Export(id, exportMime).
-		Context(ctx).
-		Download()
+	rc, err := g.OpenExport(ctx, id, exportMime)
 	if err != nil {
-		return 0, false, fmt.Errorf("export file %q as %s: %w", id, exportMime, err)
+		return 0, false, err
 	}
-	defer resp.Body.Close()
-	return copyLimited(w, resp.Body, maxBytes)
+	defer rc.Close()
+	return copyLimited(w, rc, maxBytes)
+}
+
+func mediaOptionsForUpload(r io.Reader, mimeType string) []googleapi.MediaOption {
+	var opts []googleapi.MediaOption
+	if mimeType != "" {
+		opts = append(opts, googleapi.ContentType(mimeType))
+	}
+	if size, ok := readerKnownSize(r); ok && size < smallUploadThreshold {
+		// Single-shot upload avoids allocating Google's 16 MiB resumable chunk buffer.
+		opts = append(opts, googleapi.ChunkSize(0))
+	} else {
+		opts = append(opts, googleapi.ChunkSize(largeUploadChunkSize))
+	}
+	return opts
+}
+
+func readerKnownSize(r io.Reader) (int64, bool) {
+	switch v := r.(type) {
+	case interface{ Len() int }:
+		return int64(v.Len()), true
+	case *os.File:
+		if fi, err := v.Stat(); err == nil {
+			pos, serr := v.Seek(0, io.SeekCurrent)
+			if serr == nil && fi.Size() >= pos {
+				return fi.Size() - pos, true
+			}
+			return fi.Size(), true
+		}
+	}
+	return 0, false
 }
 
 func (g *GoogleBackend) UploadNew(ctx context.Context, parentID, name, mimeType string, r io.Reader) (*File, error) {
@@ -266,12 +480,8 @@ func (g *GoogleBackend) UploadNew(ctx context.Context, parentID, name, mimeType 
 	call := g.svc.Files.Create(meta).
 		Context(ctx).
 		Fields(googleapi.Field(driveFileFields)).
-		SupportsAllDrives(true)
-	if mimeType != "" {
-		call = call.Media(r, googleapi.ContentType(mimeType))
-	} else {
-		call = call.Media(r)
-	}
+		SupportsAllDrives(true).
+		Media(r, mediaOptionsForUpload(r, mimeType)...)
 	created, err := call.Do()
 	if err != nil {
 		return nil, fmt.Errorf("upload %q: %w", name, err)
@@ -283,12 +493,8 @@ func (g *GoogleBackend) UpdateContent(ctx context.Context, id, mimeType string, 
 	call := g.svc.Files.Update(id, &gd.File{}).
 		Context(ctx).
 		Fields(googleapi.Field(driveFileFields)).
-		SupportsAllDrives(true)
-	if mimeType != "" {
-		call = call.Media(r, googleapi.ContentType(mimeType))
-	} else {
-		call = call.Media(r)
-	}
+		SupportsAllDrives(true).
+		Media(r, mediaOptionsForUpload(r, mimeType)...)
 	updated, err := call.Do()
 	if err != nil {
 		return nil, fmt.Errorf("update file %q: %w", id, err)
@@ -302,17 +508,19 @@ func (g *GoogleBackend) Move(ctx context.Context, id, addParentID, removeParentI
 	if newName != "" {
 		meta.Name = newName
 	}
-	call := g.svc.Files.Update(id, meta).
-		Context(ctx).
-		Fields(googleapi.Field(driveFileFields)).
-		SupportsAllDrives(true)
-	if addParentID != "" && addParentID != removeParentID {
-		call = call.AddParents(addParentID)
-	}
-	if removeParentID != "" && removeParentID != addParentID {
-		call = call.RemoveParents(removeParentID)
-	}
-	updated, err := call.Do()
+	updated, err := doWithRetry(ctx, func() (*gd.File, error) {
+		call := g.svc.Files.Update(id, meta).
+			Context(ctx).
+			Fields(googleapi.Field(driveFileFields)).
+			SupportsAllDrives(true)
+		if addParentID != "" && addParentID != removeParentID {
+			call = call.AddParents(addParentID)
+		}
+		if removeParentID != "" && removeParentID != addParentID {
+			call = call.RemoveParents(removeParentID)
+		}
+		return call.Do()
+	})
 	if err != nil {
 		return nil, fmt.Errorf("move file %q: %w", id, err)
 	}
@@ -321,11 +529,13 @@ func (g *GoogleBackend) Move(ctx context.Context, id, addParentID, removeParentI
 
 // Trash moves a file to Google Drive Trash. agentdrive never calls permanent Files.Delete.
 func (g *GoogleBackend) Trash(ctx context.Context, id string) error {
-	_, err := g.svc.Files.Update(id, &gd.File{Trashed: true}).
-		Context(ctx).
-		Fields("id, trashed").
-		SupportsAllDrives(true).
-		Do()
+	_, err := doWithRetry(ctx, func() (*gd.File, error) {
+		return g.svc.Files.Update(id, &gd.File{Trashed: true}).
+			Context(ctx).
+			Fields("id, trashed").
+			SupportsAllDrives(true).
+			Do()
+	})
 	if err != nil {
 		return fmt.Errorf("trash file %q: %w", id, err)
 	}
@@ -334,11 +544,13 @@ func (g *GoogleBackend) Trash(ctx context.Context, id string) error {
 
 // Untrash restores a file from Google Drive Trash (used for plan rollbacks).
 func (g *GoogleBackend) Untrash(ctx context.Context, id string) (*File, error) {
-	updated, err := g.svc.Files.Update(id, &gd.File{Trashed: false, ForceSendFields: []string{"Trashed"}}).
-		Context(ctx).
-		Fields(googleapi.Field(driveFileFields)).
-		SupportsAllDrives(true).
-		Do()
+	updated, err := doWithRetry(ctx, func() (*gd.File, error) {
+		return g.svc.Files.Update(id, &gd.File{Trashed: false, ForceSendFields: []string{"Trashed"}}).
+			Context(ctx).
+			Fields(googleapi.Field(driveFileFields)).
+			SupportsAllDrives(true).
+			Do()
+	})
 	if err != nil {
 		return nil, fmt.Errorf("untrash file %q: %w", id, err)
 	}

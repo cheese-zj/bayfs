@@ -117,6 +117,12 @@ type Backend interface {
 	Search(ctx context.Context, text string, limit int) ([]*File, error)
 	Download(ctx context.Context, id string, w io.Writer, maxBytes int64) (written int64, truncated bool, err error)
 	Export(ctx context.Context, id, exportMime string, w io.Writer, maxBytes int64) (written int64, truncated bool, err error)
+	// OpenDownload opens a streaming reader for a file, optionally bounded to inclusive byte range [start, end].
+	// Pass start=0, end=-1 for the full file, or start>=0, end=-1 for [start, EOF).
+	// Returns the stream, exact stream length (-1 if unknown), and error.
+	OpenDownload(ctx context.Context, id string, start, end int64) (io.ReadCloser, int64, error)
+	// OpenExport opens a streaming reader for an exported Google Workspace document.
+	OpenExport(ctx context.Context, id, exportMime string) (io.ReadCloser, error)
 	UploadNew(ctx context.Context, parentID, name, mimeType string, r io.Reader) (*File, error)
 	UpdateContent(ctx context.Context, id, mimeType string, r io.Reader) (*File, error)
 	Move(ctx context.Context, id, addParentID, removeParentID, newName string) (*File, error)

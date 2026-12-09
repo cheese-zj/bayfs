@@ -7,16 +7,18 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
 
-	"github.com/jameszhao/agentdrive/internal/config"
+	"github.com/cheese-zj/agentdrive/internal/config"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 )
@@ -44,9 +46,24 @@ func SaveToken(path string, tok *oauth2.Token) error {
 		return fmt.Errorf("encode token: %w", err)
 	}
 	data = append(data, '\n')
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(path), ".token-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create temp token: %w", err)
+	}
+	tmp := f.Name()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return fmt.Errorf("chmod temp token: %w", err)
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return fmt.Errorf("write temp token: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("close temp token: %w", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		_ = os.Remove(tmp)
@@ -77,11 +94,13 @@ type persistingTokenSource struct {
 }
 
 // NewPersistingTokenSource returns a TokenSource that saves refreshed tokens to tokenPath.
+// Uses context.WithoutCancel(ctx) so caller signal/request cancellations do not break
+// background or shutdown token refreshes.
 func NewPersistingTokenSource(ctx context.Context, oauthCfg *oauth2.Config, initial *oauth2.Token, tokenPath string) oauth2.TokenSource {
 	return &persistingTokenSource{
 		path:    tokenPath,
 		current: initial,
-		base:    oauthCfg.TokenSource(ctx, initial),
+		base:    oauthCfg.TokenSource(context.WithoutCancel(ctx), initial),
 	}
 }
 
@@ -268,5 +287,5 @@ h1{font-size:20px;margin:0 0 8px}p{color:#4b5563;margin:0}</style></head>
 
 func callbackErrorHTML(code string) string {
 	return fmt.Sprintf(`<!doctype html><html><body style="font-family:sans-serif;max-width:520px;margin:80px auto">
-<h1>Authentication cancelled</h1><p>Google returned: <code>%s</code>. You can close this tab.</p></body></html>`, code)
+<h1>Authentication cancelled</h1><p>Google returned: <code>%s</code>. You can close this tab.</p></body></html>`, html.EscapeString(code))
 }

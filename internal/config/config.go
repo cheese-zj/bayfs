@@ -17,6 +17,7 @@ const (
 
 	EnvConfigDir = "AGENTDRIVE_CONFIG_DIR"
 	EnvDataDir   = "AGENTDRIVE_DATA_DIR"
+	EnvCacheDir  = "AGENTDRIVE_CACHE_DIR"
 
 	DefaultRootFolderName = "AgentDrive"
 )
@@ -75,6 +76,7 @@ type Config struct {
 type Paths struct {
 	ConfigDir string
 	DataDir   string
+	CacheDir  string
 }
 
 var namePattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$`)
@@ -104,9 +106,21 @@ func DefaultPaths() (Paths, error) {
 		}
 	}
 
+	cacheDir := strings.TrimSpace(os.Getenv(EnvCacheDir))
+	if cacheDir == "" {
+		if xdg := strings.TrimSpace(os.Getenv("XDG_CACHE_HOME")); xdg != "" {
+			cacheDir = filepath.Join(xdg, "agentdrive")
+		} else if userCache, err := os.UserCacheDir(); err == nil && userCache != "" {
+			cacheDir = filepath.Join(userCache, "agentdrive")
+		} else {
+			cacheDir = filepath.Join(home, ".cache", "agentdrive")
+		}
+	}
+
 	return Paths{
 		ConfigDir: cfgDir,
 		DataDir:   dataDir,
+		CacheDir:  cacheDir,
 	}, nil
 }
 
@@ -136,6 +150,13 @@ func (p Paths) IndexDB() string {
 
 func (p Paths) JournalsDir() string {
 	return filepath.Join(p.DataDir, "journals")
+}
+
+func (p Paths) MountCacheDir() string {
+	if strings.TrimSpace(p.CacheDir) != "" {
+		return filepath.Join(p.CacheDir, "mount")
+	}
+	return filepath.Join(p.DataDir, "mount-cache")
 }
 
 func (p Paths) EnsureDirs() error {
@@ -246,9 +267,24 @@ func Save(paths Paths, cfg *Config) error {
 	}
 	data = append(data, '\n')
 
-	tmp := paths.ConfigFile() + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(paths.ConfigFile()), ".config-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create temp config: %w", err)
+	}
+	tmp := f.Name()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return fmt.Errorf("chmod temp config: %w", err)
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return fmt.Errorf("write temp config: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("close temp config: %w", err)
 	}
 	if err := os.Rename(tmp, paths.ConfigFile()); err != nil {
 		_ = os.Remove(tmp)

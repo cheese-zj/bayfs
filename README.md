@@ -15,6 +15,19 @@ Put your bundled 2 TB–30 TB Google Drive storage (Google AI / Gemini plans) to
 - **Kext-free macOS Mount (`agentdrive mount`):** Local WebDAV loopback server backed by SQLite metadata, LRU caching, auto-exported Google Docs (`.md`/`.csv`), macOS `.DS_Store`/`._*` junk suppression, read-only default, and download-storm guard (`429`).
 - **Offline Demo Sandbox (`demo seed`):** Test everything in 5 seconds with zero OAuth or network needed.
 
+## Install
+
+```bash
+# Install the Go binary directly
+go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest
+
+# Or clone and build with the interactive Vercel Labs TUI
+git clone https://github.com/cheese-zj/agentdrive.git
+cd agentdrive
+make build
+npm --prefix tui install
+```
+
 ## Try the Offline Demo in 10 Seconds
 
 ```bash
@@ -48,7 +61,8 @@ export AGENTDRIVE_MOCK_DIR="/tmp/agentdrive-demo/mock"
 ./bin/agentdrive accounts
 ./bin/agentdrive audit personal:/
 ./bin/agentdrive tui
-./bin/agentdrive mount --all --mount-point ~/Drives/agentdrive
+./bin/agentdrive mount --all --mount-point ~/Drives/agentdrive --open
+# Add --read-write to enable writes through Finder/POSIX (trash-only deletes)
 
 # 4. Run as an 18-tool MCP server over stdio
 ./bin/agentdrive mcp

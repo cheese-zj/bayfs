@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jameszhao/agentdrive/internal/config"
+	"github.com/cheese-zj/agentdrive/internal/config"
 )
 
 type rawGoogleClientJSON struct {

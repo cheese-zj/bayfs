@@ -5,13 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
-	"github.com/jameszhao/agentdrive/internal/drive"
+	"github.com/cheese-zj/agentdrive/internal/drive"
 	_ "modernc.org/sqlite"
 )
 
@@ -56,13 +59,26 @@ CREATE TABLE IF NOT EXISTS file_parents (
 CREATE INDEX IF NOT EXISTS idx_file_parents_lookup
 	ON file_parents(account, parent_id);
 
+CREATE INDEX IF NOT EXISTS idx_file_parents_acct_parent_file
+	ON file_parents(account, parent_id, file_id);
+
 CREATE INDEX IF NOT EXISTS idx_files_name
 	ON files(account, trashed, name COLLATE NOCASE);
+
+CREATE INDEX IF NOT EXISTS idx_files_name_bin
+	ON files(account, trashed, name);
 `
 
-// Store wraps the local SQLite metadata index.
+// Store wraps the local SQLite metadata index with a concurrent WAL reader pool,
+// a serialised writer connection, and a dedicated single-connection PRAGMA data_version
+// observer so external CLI/MCP mutations are detected accurately without pool bouncing.
 type Store struct {
-	db *sql.DB
+	writeDB  *sql.DB
+	readDB   *sql.DB
+	verDB    *sql.DB
+	verMu    sync.Mutex
+	isMemory bool
+	localMod atomic.Int64
 }
 
 // AccountState stores sync checkpoint and cached quota info for an account.
@@ -103,36 +119,114 @@ func (e *AmbiguousPathError) Error() string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
+func sqliteFileURI(dbPath, rawQuery string) string {
+	u := &url.URL{
+		Scheme:   "file",
+		Path:     dbPath,
+		RawQuery: rawQuery,
+	}
+	return u.String()
+}
+
 // Open opens (or creates) the SQLite index database at dbPath.
 func Open(dbPath string) (*Store, error) {
-	if dbPath != ":memory:" {
+	isMemory := dbPath == ":memory:"
+	if !isMemory {
 		if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
 			return nil, fmt.Errorf("create index dir: %w", err)
 		}
 	}
 
-	dsn := dbPath
-	if dbPath != ":memory:" {
-		dsn = fmt.Sprintf("file:%s?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)", dbPath)
+	writeDSN := dbPath
+	if !isMemory {
+		writeDSN = sqliteFileURI(dbPath, "_pragma=journal_mode(WAL)&_pragma=busy_timeout(10000)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-32000)&_pragma=mmap_size(134217728)")
 	}
-	db, err := sql.Open("sqlite", dsn)
+	writeDB, err := sql.Open("sqlite", writeDSN)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %s: %w", dbPath, err)
 	}
-	db.SetMaxOpenConns(1)
+	writeDB.SetMaxOpenConns(1)
+	writeDB.SetMaxIdleConns(1)
 
-	if _, err := db.Exec(schemaSQL); err != nil {
-		_ = db.Close()
+	if _, err := writeDB.Exec(schemaSQL); err != nil {
+		_ = writeDB.Close()
 		return nil, fmt.Errorf("initialise sqlite schema: %w", err)
 	}
-	return &Store{db: db}, nil
+
+	readDB := writeDB
+	var verDB *sql.DB
+	if !isMemory {
+		readDSN := sqliteFileURI(dbPath, "_pragma=busy_timeout(10000)&_pragma=query_only(1)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-32000)&_pragma=mmap_size(134217728)")
+		rdb, err := sql.Open("sqlite", readDSN)
+		if err != nil {
+			_ = writeDB.Close()
+			return nil, fmt.Errorf("open sqlite reader pool %s: %w", dbPath, err)
+		}
+		rdb.SetMaxOpenConns(16)
+		rdb.SetMaxIdleConns(8)
+		readDB = rdb
+
+		// Dedicated persistent 1-conn DB for PRAGMA data_version (which is per-connection in SQLite).
+		verDSN := sqliteFileURI(dbPath, "_pragma=busy_timeout(5000)&_pragma=query_only(1)")
+		vdb, err := sql.Open("sqlite", verDSN)
+		if err != nil {
+			_ = rdb.Close()
+			_ = writeDB.Close()
+			return nil, fmt.Errorf("open sqlite version observer %s: %w", dbPath, err)
+		}
+		vdb.SetMaxOpenConns(1)
+		vdb.SetMaxIdleConns(1)
+		vdb.SetConnMaxLifetime(0)
+		vdb.SetConnMaxIdleTime(0)
+		verDB = vdb
+	}
+
+	return &Store{
+		writeDB:  writeDB,
+		readDB:   readDB,
+		verDB:    verDB,
+		isMemory: isMemory,
+	}, nil
 }
 
 func (s *Store) Close() error {
-	if s == nil || s.db == nil {
+	if s == nil {
 		return nil
 	}
-	return s.db.Close()
+	var firstErr error
+	if s.verDB != nil {
+		if err := s.verDB.Close(); err != nil {
+			firstErr = err
+		}
+	}
+	if s.readDB != nil && s.readDB != s.writeDB {
+		if err := s.readDB.Close(); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	if s.writeDB != nil {
+		if err := s.writeDB.Close(); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
+}
+
+// ChangeVersion returns (localWriteSeq, sqliteDataVersion) so caches can detect
+// both in-process mutations and external CLI/MCP writes to index.db in microseconds.
+func (s *Store) ChangeVersion() (int64, int64) {
+	if s == nil {
+		return 0, 0
+	}
+	local := s.localMod.Load()
+	if s.verDB == nil || s.isMemory {
+		return local, 0
+	}
+	s.verMu.Lock()
+	defer s.verMu.Unlock()
+	var dv int64
+	_ = s.verDB.QueryRow(`PRAGMA data_version`).Scan(&dv)
+	return local, dv
 }
 
 func boolToInt(b bool) int {
@@ -199,7 +293,7 @@ func deleteFileTx(tx *sql.Tx, account, id string) error {
 
 // UpsertFile writes a single file update to SQLite (used immediately after mutations).
 func (s *Store) UpsertFile(account string, f *drive.File) error {
-	tx, err := s.db.Begin()
+	tx, err := s.writeDB.Begin()
 	if err != nil {
 		return err
 	}
@@ -207,18 +301,36 @@ func (s *Store) UpsertFile(account string, f *drive.File) error {
 	if err := upsertFileTx(tx, account, f); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.localMod.Add(1)
+	return nil
 }
 
-// MarkTrashed updates a file's trashed flag in SQLite immediately after Trash().
+// MarkTrashed updates a file (and any folder descendants) as trashed in SQLite immediately after Trash().
 func (s *Store) MarkTrashed(account, id string) error {
-	_, err := s.db.Exec(`UPDATE files SET trashed = 1 WHERE account = ? AND id = ?`, account, id)
+	_, err := s.writeDB.Exec(`
+		WITH RECURSIVE sub(fid) AS (
+			SELECT ?
+			UNION
+			SELECT fp.file_id
+			FROM file_parents fp
+			INNER JOIN sub ON fp.parent_id = sub.fid
+			WHERE fp.account = ?
+		)
+		UPDATE files SET trashed = 1
+		WHERE account = ? AND id IN (SELECT fid FROM sub)
+	`, id, account, account)
+	if err == nil {
+		s.localMod.Add(1)
+	}
 	return err
 }
 
 // GetAccountState loads the sync state for an account. Returns nil, nil if not synced yet.
 func (s *Store) GetAccountState(account string) (*AccountState, error) {
-	row := s.db.QueryRow(`
+	row := s.readDB.QueryRow(`
 		SELECT account, email, root_folder_id, root_folder_name, change_token, last_sync_at,
 		       quota_limit, quota_usage, quota_drive_usage, quota_trash_usage
 		FROM accounts_state WHERE account = ?
@@ -245,7 +357,7 @@ func (s *Store) GetAccountState(account string) (*AccountState, error) {
 // CountFiles returns the count of non-trashed indexed files for an account.
 func (s *Store) CountFiles(account string) (int, error) {
 	var n int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM files WHERE account = ? AND trashed = 0`, account).Scan(&n)
+	err := s.readDB.QueryRow(`SELECT COUNT(*) FROM files WHERE account = ? AND trashed = 0`, account).Scan(&n)
 	return n, err
 }
 
@@ -286,7 +398,7 @@ const fileSelectCols = `f.id, f.name, f.mime_type, f.size, f.md5, f.modified_tim
 
 // GetFile fetches a single indexed file by account and Drive ID.
 func (s *Store) GetFile(account, id string) (*drive.File, error) {
-	row := s.db.QueryRow(`SELECT `+fileSelectCols+` FROM files f WHERE f.account = ? AND f.id = ?`, account, id)
+	row := s.readDB.QueryRow(`SELECT `+fileSelectCols+` FROM files f WHERE f.account = ? AND f.id = ?`, account, id)
 	f, err := scanFile(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("file %s:id:%s not found in local index (try `agentdrive sync %s`)", account, id, account)
@@ -310,7 +422,33 @@ func (s *Store) ListChildren(account, parentID string, includeTrashed bool, limi
 	}
 	query += ` ORDER BY f.is_folder DESC, f.name COLLATE NOCASE ASC, f.id ASC LIMIT ?`
 
-	rows, err := s.db.Query(query, account, parentID, limit)
+	rows, err := s.readDB.Query(query, account, parentID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []*drive.File
+	for rows.Next() {
+		f, err := scanFile(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+// ListChildrenAll returns all non-trashed direct children of parentID with no row cap.
+// Ordered folders-first, then most-recently-modified first for deterministic duplicate disambiguation.
+func (s *Store) ListChildrenAll(account, parentID string) ([]*drive.File, error) {
+	rows, err := s.readDB.Query(`
+		SELECT `+fileSelectCols+`
+		FROM files f
+		INNER JOIN file_parents fp ON fp.account = f.account AND fp.file_id = f.id
+		WHERE fp.account = ? AND fp.parent_id = ? AND f.trashed = 0
+		ORDER BY f.is_folder DESC, f.modified_time DESC, f.id ASC
+	`, account, parentID)
 	if err != nil {
 		return nil, err
 	}
@@ -353,7 +491,7 @@ func (s *Store) ResolvePath(account, rootID, relPath string) (*drive.File, error
 			continue
 		}
 		walked = append(walked, seg)
-		rows, err := s.db.Query(`
+		rows, err := s.readDB.Query(`
 			SELECT `+fileSelectCols+`
 			FROM files f
 			INNER JOIN file_parents fp ON fp.account = f.account AND fp.file_id = f.id
@@ -442,7 +580,7 @@ func (s *Store) FindLocal(accounts []string, rootIDs map[string]string, query st
 
 	var out []*IndexedItem
 	for _, acct := range accounts {
-		rows, err := s.db.Query(`
+		rows, err := s.readDB.Query(`
 			SELECT `+fileSelectCols+`
 			FROM files f
 			WHERE f.account = ? AND f.trashed = 0 AND f.name LIKE ? COLLATE NOCASE

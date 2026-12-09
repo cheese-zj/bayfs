@@ -31,8 +31,11 @@ type mockDiskState struct {
 
 // LocalMockBackend is a disk-persisted Drive backend used for demos, CI, and offline multi-agent labs.
 type LocalMockBackend struct {
-	mu  sync.Mutex
-	dir string
+	mu          sync.Mutex
+	dir         string
+	cachedState *mockDiskState
+	cachedMtime time.Time
+	cachedSize  int64
 }
 
 // NewLocalMockBackend opens an existing mock Drive directory on disk.
@@ -99,6 +102,13 @@ func (m *LocalMockBackend) blobPath(id string) string {
 }
 
 func (m *LocalMockBackend) loadLocked() (*mockDiskState, error) {
+	fi, err := os.Stat(m.statePath())
+	if err != nil {
+		return nil, err
+	}
+	if m.cachedState != nil && fi.ModTime().Equal(m.cachedMtime) && fi.Size() == m.cachedSize {
+		return m.cachedState, nil
+	}
 	raw, err := os.ReadFile(m.statePath())
 	if err != nil {
 		return nil, err
@@ -113,6 +123,9 @@ func (m *LocalMockBackend) loadLocked() (*mockDiskState, error) {
 	if st.Exports == nil {
 		st.Exports = make(map[string]map[string]string)
 	}
+	m.cachedState = &st
+	m.cachedMtime = fi.ModTime()
+	m.cachedSize = fi.Size()
 	return &st, nil
 }
 
@@ -138,9 +151,21 @@ func (m *LocalMockBackend) saveLocked(st *mockDiskState) error {
 	}
 	tmp := m.statePath() + ".tmp"
 	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
+		m.cachedState = nil
 		return err
 	}
-	return os.Rename(tmp, m.statePath())
+	if err := os.Rename(tmp, m.statePath()); err != nil {
+		m.cachedState = nil
+		return err
+	}
+	if fi, err := os.Stat(m.statePath()); err == nil {
+		m.cachedState = st
+		m.cachedMtime = fi.ModTime()
+		m.cachedSize = fi.Size()
+	} else {
+		m.cachedState = nil
+	}
+	return nil
 }
 
 func (m *LocalMockBackend) RootID() (string, error) {
@@ -371,6 +396,132 @@ func (m *LocalMockBackend) Search(_ context.Context, text string, limit int) ([]
 		}
 	}
 	return out, nil
+}
+
+type repeatingRangeReader struct {
+	pattern []byte
+	pos     int64
+	end     int64 // exclusive
+}
+
+func (r *repeatingRangeReader) Read(p []byte) (int, error) {
+	if r.pos >= r.end {
+		return 0, io.EOF
+	}
+	rem := r.end - r.pos
+	if int64(len(p)) > rem {
+		p = p[:rem]
+	}
+	plen := int64(len(r.pattern))
+	written := 0
+	for written < len(p) {
+		off := int((r.pos + int64(written)) % plen)
+		n := copy(p[written:], r.pattern[off:])
+		written += n
+	}
+	r.pos += int64(written)
+	return written, nil
+}
+
+func (r *repeatingRangeReader) Close() error { return nil }
+
+func (m *LocalMockBackend) OpenDownload(_ context.Context, id string, start, end int64) (io.ReadCloser, int64, error) {
+	m.mu.Lock()
+	st, err := m.loadLocked()
+	if err != nil {
+		m.mu.Unlock()
+		return nil, 0, err
+	}
+	meta, ok := st.Files[id]
+	var metaCopy File
+	if ok {
+		metaCopy = *meta
+	}
+	m.mu.Unlock()
+	if !ok {
+		return nil, 0, fmt.Errorf("file %q not found", id)
+	}
+	if metaCopy.IsFolder() {
+		return nil, 0, errors.New("cannot download folder")
+	}
+	if metaCopy.IsGoogleNative() {
+		return nil, 0, errors.New("google native document requires Export")
+	}
+	f, err := os.Open(m.blobPath(id))
+	if err != nil {
+		return nil, 0, err
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		_ = f.Close()
+		return nil, 0, err
+	}
+	// Handle virtual large seeded files without allocating hundreds of MB on disk.
+	if metaCopy.Size > fi.Size() && fi.Size() <= 64 {
+		raw, _ := io.ReadAll(f)
+		_ = f.Close()
+		if len(raw) == 0 {
+			raw = []byte("virtual-large-blob")
+		}
+		total := metaCopy.Size
+		if start < 0 {
+			start = 0
+		}
+		if start > total {
+			start = total
+		}
+		if end < 0 || end >= total {
+			end = total - 1
+		}
+		length := int64(0)
+		if start <= end && total > 0 {
+			length = end - start + 1
+		}
+		return &repeatingRangeReader{pattern: raw, pos: start, end: start + length}, length, nil
+	}
+
+	total := fi.Size()
+	if start < 0 {
+		start = 0
+	}
+	if start > total {
+		start = total
+	}
+	if end < 0 || end >= total {
+		end = total - 1
+	}
+	length := int64(0)
+	if start <= end && total > 0 {
+		length = end - start + 1
+	}
+	if start > 0 {
+		if _, err := f.Seek(start, io.SeekStart); err != nil {
+			_ = f.Close()
+			return nil, 0, err
+		}
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{
+		Reader: io.LimitReader(f, length),
+		Closer: f,
+	}, length, nil
+}
+
+func (m *LocalMockBackend) OpenExport(_ context.Context, id, exportMime string) (io.ReadCloser, error) {
+	m.mu.Lock()
+	st, err := m.loadLocked()
+	if err != nil {
+		m.mu.Unlock()
+		return nil, err
+	}
+	content, ok := st.Exports[id][exportMime]
+	m.mu.Unlock()
+	if !ok {
+		return nil, fmt.Errorf("export %q not available for %q", exportMime, id)
+	}
+	return io.NopCloser(strings.NewReader(content)), nil
 }
 
 func (m *LocalMockBackend) Download(_ context.Context, id string, w io.Writer, maxBytes int64) (int64, bool, error) {

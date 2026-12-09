@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jameszhao/agentdrive/internal/auth"
-	"github.com/jameszhao/agentdrive/internal/config"
-	"github.com/jameszhao/agentdrive/internal/drive"
+	"github.com/cheese-zj/agentdrive/internal/auth"
+	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/agentdrive/internal/drive"
 	"github.com/spf13/cobra"
 )
 

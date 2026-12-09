@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jameszhao/agentdrive/internal/auth"
-	"github.com/jameszhao/agentdrive/internal/config"
-	"github.com/jameszhao/agentdrive/internal/drive"
-	"github.com/jameszhao/agentdrive/internal/index"
-	"github.com/jameszhao/agentdrive/internal/mount"
-	"github.com/jameszhao/agentdrive/internal/organize"
-	"github.com/jameszhao/agentdrive/internal/workspace"
+	"github.com/cheese-zj/agentdrive/internal/auth"
+	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/agentdrive/internal/mount"
+	"github.com/cheese-zj/agentdrive/internal/organize"
+	"github.com/cheese-zj/agentdrive/internal/workspace"
 )
 
 // BackendFactory creates a Drive Backend for a configured account.
@@ -924,6 +924,9 @@ func (a *App) BuildMountFS(ctx context.Context, accountName string, allAccounts 
 			}
 		}
 		mounts = append(mounts, mount.AccountMount{Account: acct, Backend: backend})
+	}
+	if opts.CacheDir == "" && opts.DiskCacheMaxBytes >= 0 {
+		opts.CacheDir = a.Paths.MountCacheDir()
 	}
 	dfs, err := mount.NewDriveFS(a.Store, mounts, opts)
 	return dfs, accounts, err

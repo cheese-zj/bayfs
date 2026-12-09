@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jameszhao/agentdrive/internal/drive"
-	"github.com/jameszhao/agentdrive/internal/index"
+	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/agentdrive/internal/index"
 )
 
 // AuditSummary gives high-level health metrics for an account or subtree.

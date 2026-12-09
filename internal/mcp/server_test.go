@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jameszhao/agentdrive/internal/app"
-	"github.com/jameszhao/agentdrive/internal/config"
-	"github.com/jameszhao/agentdrive/internal/drive"
+	"github.com/cheese-zj/agentdrive/internal/app"
+	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/agentdrive/internal/drive"
 )
 
 func TestMCPStdioEndToEnd(t *testing.T) {

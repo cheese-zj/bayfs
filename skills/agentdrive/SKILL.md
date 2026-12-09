@@ -43,8 +43,9 @@ Use `agentdrive` (CLI with `--json`, or its 18-tool stdio MCP server `agentdrive
    - `agentdrive mv <account>:/src <account>:/dest [--rename new-name]`
    - `agentdrive rm <account>:/path` (always moves to Google Drive Trash — reversible)
 8. **Optional kext-free macOS Finder mount:**
-   - Read-only by default (SQLite browsing, macOS `.DS_Store`/`._*` filter, storm guard):
-     `agentdrive mount --all --mount-point ~/Drives/agentdrive`
+   - Read-only by default (zero-download `PROPFIND`/`HEAD`, 3-tier RAM + persistent disk cache, aligned byte-range streaming with read-ahead prefetching, Spotlight `.metadata_never_index`, AppleDouble `._*` sidecar overlay, deterministic duplicate disambiguation):
+     `agentdrive mount --all --mount-point ~/Drives/agentdrive --open`
+   - Pass `--read-write` for writes (coalesces macOS 0-byte creates, protects native Google Docs, trashes deletes reversibly).
 
 ## Strict `plan.json` Schema Reference
 
