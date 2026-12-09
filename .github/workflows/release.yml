@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and publish (e.g. v0.1.0)
+        required: true
+        default: v0.1.0
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build cross-platform archives
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          VERSION="${{ steps.meta.outputs.version }}"
+          LDFLAGS="-s -w -X github.com/cheese-zj/agentdrive/internal/cli.Version=${VERSION}"
+
+          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            STAGE="dist/stage_${GOOS}_${GOARCH}"
+            ARCHIVE="agentdrive_${GOOS}_${GOARCH}.tar.gz"
+            mkdir -p "${STAGE}"
+            echo "Building ${GOOS}/${GOARCH}..."
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
+            cp LICENSE README.md "${STAGE}/"
+            tar -czf "dist/${ARCHIVE}" -C "${STAGE}" agentdrive LICENSE README.md
+            rm -rf "${STAGE}"
+          done
+
+          (cd dist && sha256sum agentdrive_*.tar.gz > checksums.txt)
+          ls -lh dist/
+          cat dist/checksums.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/agentdrive_*.tar.gz dist/checksums.txt --clobber
+          else
+            gh release create "${TAG}" dist/agentdrive_*.tar.gz dist/checksums.txt \
+              --title "agentdrive ${TAG}" \
+              --generate-notes
+          fi

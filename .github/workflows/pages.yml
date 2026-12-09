@@ -28,10 +28,11 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Copy shared showcase assets into site
+      - name: Copy shared showcase assets and installer into site
         run: |
           mkdir -p site/assets
           cp assets/* site/assets/
+          cp scripts/install.sh site/install.sh
 
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
