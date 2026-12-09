@@ -144,6 +144,10 @@ func (p Paths) TokenFile(account string) string {
 	return filepath.Join(p.TokensDir(), account+".json")
 }
 
+func (p Paths) FileProviderTokenFile() string {
+	return filepath.Join(p.ConfigDir, "fp-bridge.token")
+}
+
 func (p Paths) IndexDB() string {
 	return filepath.Join(p.DataDir, "index.db")
 }

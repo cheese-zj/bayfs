@@ -36,6 +36,7 @@ type dirSnapshot struct {
 	entries []*virtualEntry
 	byName  map[string]*virtualEntry
 	byLower map[string]*virtualEntry // NFC + lowercase key
+	byID    map[string]*virtualEntry
 }
 
 type accountMetaSnapshot struct {
@@ -192,6 +193,7 @@ func buildDirSnapshot(children []*drive.File) *dirSnapshot {
 		entries: make([]*virtualEntry, 0, len(children)),
 		byName:  make(map[string]*virtualEntry, len(children)),
 		byLower: make(map[string]*virtualEntry, len(children)),
+		byID:    make(map[string]*virtualEntry, len(children)),
 	}
 	usedLower := make(map[string]bool, len(children))
 
@@ -230,6 +232,7 @@ func buildDirSnapshot(children []*drive.File) *dirSnapshot {
 
 		snap.entries = append(snap.entries, ve)
 		snap.byName[vName] = ve
+		snap.byID[ch.ID] = ve
 		if _, exists := snap.byLower[lower]; !exists {
 			snap.byLower[lower] = ve
 		}

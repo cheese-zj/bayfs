@@ -21,6 +21,9 @@ import (
 func newMountCmd(st *rootState) *cobra.Command {
 	var (
 		allAccounts     bool
+		nativeFP        bool
+		reinstallApp    bool
+		removeOnExit    bool
 		addr            string
 		readWrite       bool
 		mountPoint      string
@@ -98,6 +101,18 @@ or connect in Finder with Cmd+K -> http://127.0.0.1:8787.`,
 				return err
 			}
 			defer dfs.Close()
+
+			if nativeFP {
+				return runNativeFileProviderMount(ctx, cmd, a.Paths, dfs, accounts, nativeMountOptions{
+					Addr:            addr,
+					ReadWrite:       readWrite,
+					VolumeName:      volumeName,
+					RefreshInterval: refreshInterval,
+					OpenFinder:      openFinder,
+					ReinstallApp:    reinstallApp,
+					RemoveOnExit:    removeOnExit,
+				}, logf)
+			}
 
 			listener, err := net.Listen("tcp", addr)
 			if err != nil {
@@ -255,8 +270,11 @@ or connect in Finder with Cmd+K -> http://127.0.0.1:8787.`,
 		},
 	}
 
-	cmd.Flags().BoolVar(&allAccounts, "all", false, "Mount all connected accounts as top-level subfolders")
-	cmd.Flags().StringVar(&addr, "addr", "127.0.0.1:8787", "Loopback bind address")
+	cmd.Flags().BoolVar(&allAccounts, "all", false, "Mount all connected accounts as top-level subfolders (or domains with --native)")
+	cmd.Flags().BoolVar(&nativeFP, "native", false, "Mount via macOS File Provider directly in Finder Locations (~/Library/CloudStorage, no 127.0.0.1 wrapper)")
+	cmd.Flags().BoolVar(&reinstallApp, "reinstall-app", false, "Force rebuilding and re-registering ~/Applications/AgentDrive.app (with --native)")
+	cmd.Flags().BoolVar(&removeOnExit, "remove-on-exit", false, "Unregister File Provider domain(s) on exit (with --native; default false preserves macOS enable state)")
+	cmd.Flags().StringVar(&addr, "addr", "127.0.0.1:8787", "Loopback bind address (default 127.0.0.1:8789 with --native)")
 	cmd.Flags().BoolVar(&readWrite, "read-write", false, "Allow writes through the mount (default read-only)")
 	cmd.Flags().StringVar(&mountPoint, "mount-point", "", "macOS local directory to mount automatically via mount_webdav")
 	cmd.Flags().StringVar(&volumeName, "volume-name", "", "macOS Finder volume name (default \"AgentDrive\" or \"AgentDrive (<account>)\")")
@@ -269,6 +287,9 @@ or connect in Finder with Cmd+K -> http://127.0.0.1:8787.`,
 	cmd.Flags().IntVar(&stormLimit, "storm-limit", 40, "Remote file downloads per 10s window before logging a search-storm warning")
 	cmd.Flags().BoolVar(&blockStorms, "block-storms", false, "Reject remote reads with 429 when storm-limit is exceeded")
 	cmd.Flags().BoolVar(&openFinder, "open", false, "Open the mounted directory in Finder automatically on macOS")
+	for _, sub := range newMountNativeSubcmds(st) {
+		cmd.AddCommand(sub)
+	}
 	return cmd
 }
 

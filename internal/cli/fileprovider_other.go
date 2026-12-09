@@ -1,0 +1,39 @@
+//go:build !darwin
+
+package cli
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/agentdrive/internal/mount"
+	"github.com/spf13/cobra"
+)
+
+type nativeMountOptions struct {
+	Addr            string
+	ReadWrite       bool
+	VolumeName      string
+	RefreshInterval time.Duration
+	OpenFinder      bool
+	ReinstallApp    bool
+	RemoveOnExit    bool
+}
+
+func runNativeFileProviderMount(
+	_ context.Context,
+	_ *cobra.Command,
+	_ config.Paths,
+	_ *mount.DriveFS,
+	_ []config.Account,
+	_ nativeMountOptions,
+	_ func(string, ...any),
+) error {
+	return errors.New("--native File Provider mount is only supported on macOS")
+}
+
+func newMountNativeSubcmds(_ *rootState) []*cobra.Command {
+	return nil
+}
