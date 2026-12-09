@@ -2,8 +2,8 @@ package fileprovider
 
 import _ "embed"
 
-// Embedded macOS File Provider sources so `agentdrive mount --native` can build and
-// install ~/Applications/AgentDrive.app from any working directory on macOS.
+// Embedded macOS File Provider sources so `bayfs mount --native` can build and
+// install ~/Applications/BayFS.app from any working directory on macOS.
 
 //go:embed HostApp.swift
 var HostAppSwift string

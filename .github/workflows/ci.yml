@@ -42,13 +42,13 @@ jobs:
             GOOS="${target%/*}"
             GOARCH="${target#*/}"
             echo "Verifying ${GOOS}/${GOARCH}..."
-            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -o /dev/null ./cmd/agentdrive
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" go build -o /dev/null ./cmd/bayfs
           done
 
       - name: Build binary and run TUI checks
         run: |
           mkdir -p bin
-          go build -o bin/agentdrive ./cmd/agentdrive
+          go build -o bin/bayfs ./cmd/bayfs
           npm --prefix tui ci
           (cd tui && npx tsc --noEmit)
           npm --prefix tui test
@@ -57,9 +57,9 @@ jobs:
         run: |
           mkdir -p bin
           npm --prefix tui run build
-          test -x bin/agentdrive-tui
-          file bin/agentdrive-tui
-          ls -lh bin/agentdrive-tui
+          test -x bin/bayfs-tui
+          file bin/bayfs-tui
+          ls -lh bin/bayfs-tui
 
   test-macos:
     runs-on: macos-latest
@@ -84,7 +84,7 @@ jobs:
           mkdir -p bin
           go vet ./...
           go test -race -timeout 60s ./...
-          go build -o bin/agentdrive ./cmd/agentdrive
+          go build -o bin/bayfs ./cmd/bayfs
 
       - name: Run TUI checks
         run: |
@@ -96,21 +96,21 @@ jobs:
         run: |
           mkdir -p bin
           npm --prefix tui run build
-          test -x bin/agentdrive-tui
-          file bin/agentdrive-tui
-          codesign --verify --verbose=2 bin/agentdrive-tui
-          ls -lh bin/agentdrive-tui
+          test -x bin/bayfs-tui
+          file bin/bayfs-tui
+          codesign --verify --verbose=2 bin/bayfs-tui
+          ls -lh bin/bayfs-tui
 
       - name: Verify macOS File Provider Swift sources compile
         run: |
-          swiftc -O macos/fileprovider/HostApp.swift -o /tmp/AgentDrive
+          swiftc -O macos/fileprovider/HostApp.swift -o /tmp/BayFS
           swiftc -O \
-            -module-name AgentDriveFileProvider \
+            -module-name BayFSFileProvider \
             -application-extension \
             -Xlinker -e -Xlinker _NSExtensionMain \
             -framework FileProvider \
             -framework UniformTypeIdentifiers \
             -framework Foundation \
             macos/fileprovider/Extension.swift \
-            -o /tmp/AgentDriveFileProvider
-          rm -f /tmp/AgentDrive /tmp/AgentDriveFileProvider
+            -o /tmp/BayFSFileProvider
+          rm -f /tmp/BayFS /tmp/BayFSFileProvider

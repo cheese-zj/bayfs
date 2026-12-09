@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
 )
 
 func TestAuditPlanApplyAndRollback(t *testing.T) {
@@ -22,7 +22,7 @@ func TestAuditPlanApplyAndRollback(t *testing.T) {
 	defer store.Close()
 
 	fb := drive.NewFakeBackend("dev@example.com", 5*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	acct := config.Account{
 		Name:           "personal",
 		Email:          "dev@example.com",
@@ -35,7 +35,7 @@ func TestAuditPlanApplyAndRollback(t *testing.T) {
 	// Seed a messy Drive: loose root files, exact MD5 duplicates, clutter names, empty folder.
 	inv1, _ := fb.UploadNew(ctx, root.ID, "Scan_001.pdf", "application/pdf", strings.NewReader("invoice-pdf-bytes-identical"))
 	invDup, _ := fb.UploadNew(ctx, root.ID, "Copy of Scan_001.pdf", "application/pdf", strings.NewReader("invoice-pdf-bytes-identical"))
-	note, _ := fb.UploadNew(ctx, root.ID, "Untitled notes.md", "text/markdown", strings.NewReader("# Brainstorm\nBuild agentdrive"))
+	note, _ := fb.UploadNew(ctx, root.ID, "Untitled notes.md", "text/markdown", strings.NewReader("# Brainstorm\nBuild bayfs"))
 	_, _ = fb.EnsureFolder(ctx, root.ID, "EmptyOld")
 
 	if _, err := store.SyncAccount(ctx, acct.Name, root.ID, root.Name, fb, true); err != nil {
@@ -92,7 +92,7 @@ func TestAuditPlanApplyAndRollback(t *testing.T) {
 			{Op: OpMkdir, Path: "/Docs/Finance", Reason: "Invoices"},
 			{Op: OpMkdir, Path: "/Notes", Reason: "Markdown notes"},
 			{Op: OpMove, FileID: inv1.ID, ToFolder: "/Docs/Finance", Rename: "2026-invoice-001.pdf", Reason: "Normalise scan name"},
-			{Op: OpMove, FileID: note.ID, ToFolder: "/Notes", Rename: "agentdrive-brainstorm.md", Reason: "Clear title"},
+			{Op: OpMove, FileID: note.ID, ToFolder: "/Notes", Rename: "bayfs-brainstorm.md", Reason: "Clear title"},
 			{Op: OpTrashDuplicate, FileID: invDup.ID, KeepID: inv1.ID, Reason: "Exact MD5 duplicate"},
 			{Op: OpTrashEmptyFolder, FileID: emptyFld.ID, Reason: "Clean unused empty folder"},
 		},
@@ -183,7 +183,7 @@ func TestExpandedAuditMetricsAndHealthScore(t *testing.T) {
 
 	// 1. Clean account should score 100 / Grade A with zero orphans and exact age buckets.
 	fbClean := drive.NewFakeBackend("clean@example.com", 100*1024*1024)
-	cleanRoot, _ := fbClean.EnsureFolder(ctx, "root", "AgentDrive")
+	cleanRoot, _ := fbClean.EnsureFolder(ctx, "root", "BayFS")
 	cleanDocs, _ := fbClean.EnsureFolder(ctx, cleanRoot.ID, "Docs")
 	cleanFile, _ := fbClean.UploadNew(ctx, cleanDocs.ID, "architecture.md", "text/markdown", strings.NewReader("# Clean Doc"))
 	if _, err := store.SyncAccount(ctx, "clean", cleanRoot.ID, cleanRoot.Name, fbClean, true); err != nil {
@@ -209,7 +209,7 @@ func TestExpandedAuditMetricsAndHealthScore(t *testing.T) {
 
 	// 2. Rich account with staleness brackets, sharing, ownership, quota breakdown, orphans, and issues.
 	fb := drive.NewFakeBackend("rich@example.com", 10*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	archive, _ := fb.EnsureFolder(ctx, root.ID, "Archive")
 	team, _ := fb.EnsureFolder(ctx, root.ID, "Team")
 	if _, err := store.SyncAccount(ctx, "rich", root.ID, root.Name, fb, true); err != nil {
@@ -367,7 +367,7 @@ func TestAuditAllPooledAndCrossAccountDuplicates(t *testing.T) {
 
 	// Account 1: personal (2 TB quota)
 	fb1 := drive.NewFakeBackend("alice@personal.test", 2*1024*1024*1024*1024)
-	r1, _ := fb1.EnsureFolder(ctx, "root", "AgentDrive")
+	r1, _ := fb1.EnsureFolder(ctx, "root", "BayFS")
 	pDocs, _ := fb1.EnsureFolder(ctx, r1.ID, "Docs")
 	// Two identical copies of "shared_deck" inside personal (within-account dup), plus one unique huge stale file.
 	d1a, _ := fb1.UploadNew(ctx, pDocs.ID, "deck-v1.pdf", "application/pdf", strings.NewReader(strings.Repeat("A", 1000)))

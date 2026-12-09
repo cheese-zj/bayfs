@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/bayfs/internal/config"
 )
 
 const (
@@ -20,7 +20,7 @@ const (
 
 // PrintSetupGuide writes a clean, standalone BYO OAuth checklist.
 func PrintSetupGuide(out io.Writer) {
-	fmt.Fprintln(out, "agentdrive — One-Time Google OAuth Setup (~2 minutes)")
+	fmt.Fprintln(out, "bayfs — One-Time Google OAuth Setup (~2 minutes)")
 	fmt.Fprintln(out, "=====================================================")
 	fmt.Fprintln(out, "")
 	fmt.Fprintln(out, "Why do this once?")
@@ -29,7 +29,7 @@ func PrintSetupGuide(out io.Writer) {
 	fmt.Fprintln(out, "")
 	fmt.Fprintln(out, "Step 1: Create (or select) a free Google Cloud project")
 	fmt.Fprintf(out, "  Open: %s\n", URLCreateProject)
-	fmt.Fprintln(out, "  Name it e.g. 'my-agentdrive' and click Create.")
+	fmt.Fprintln(out, "  Name it e.g. 'my-bayfs' and click Create.")
 	fmt.Fprintln(out, "")
 	fmt.Fprintln(out, "Step 2: Enable the Google Drive API")
 	fmt.Fprintf(out, "  Open: %s\n", URLEnableDriveAPI)
@@ -37,7 +37,7 @@ func PrintSetupGuide(out io.Writer) {
 	fmt.Fprintln(out, "")
 	fmt.Fprintln(out, "Step 3: Configure Google Auth Platform (Audience & Branding)")
 	fmt.Fprintf(out, "  Open: %s\n", URLAuthOverview)
-	fmt.Fprintln(out, "  - Click 'Get Started', enter App Name (e.g. 'My AgentDrive', avoid 'Google') and your email.")
+	fmt.Fprintln(out, "  - Click 'Get Started', enter App Name (e.g. 'My BayFS', avoid 'Google') and your email.")
 	fmt.Fprintln(out, "  - Audience: choose 'External' (allows all your personal Gmail + Gemini accounts).")
 	fmt.Fprintf(out, "  - Then open: %s\n", URLAuthAudience)
 	fmt.Fprintln(out, "  - Pick one option:")
@@ -51,13 +51,13 @@ func PrintSetupGuide(out io.Writer) {
 	fmt.Fprintf(out, "  Open: %s\n", URLCreateClient)
 	fmt.Fprintln(out, "  - Application type: Desktop app  (do NOT pick Web application)")
 	fmt.Fprintln(out, "  - Leave 'Use this client for an AI-powered agent' UNTICKED.")
-	fmt.Fprintln(out, "  - Name: agentdrive-cli -> click Create -> click 'Download JSON'.")
+	fmt.Fprintln(out, "  - Name: bayfs-cli -> click Create -> click 'Download JSON'.")
 	fmt.Fprintln(out, "")
 	fmt.Fprintln(out, "Step 5: Import the downloaded file")
-	fmt.Fprintln(out, "  Run: agentdrive auth setup --from ~/Downloads/client_secret_....json")
+	fmt.Fprintln(out, "  Run: bayfs auth setup --from ~/Downloads/client_secret_....json")
 	fmt.Fprintln(out, "  Then connect each account:")
-	fmt.Fprintln(out, "    agentdrive auth login personal")
-	fmt.Fprintln(out, "    agentdrive auth login gemini-2tb")
+	fmt.Fprintln(out, "    bayfs auth login personal")
+	fmt.Fprintln(out, "    bayfs auth login gemini-2tb")
 }
 
 // WizardOptions configures the interactive OAuth setup wizard.
@@ -87,7 +87,7 @@ func RunSetupWizard(paths config.Paths, cfg *config.Config, opts WizardOptions) 
 	out := opts.Out
 
 	fmt.Fprintln(out, "")
-	fmt.Fprintln(out, "agentdrive — Guided Google OAuth Client Setup (~2 minutes)")
+	fmt.Fprintln(out, "bayfs — Guided Google OAuth Client Setup (~2 minutes)")
 	fmt.Fprintln(out, "==========================================================")
 	fmt.Fprintln(out, "You only need to do this ONCE. One client unlocks ALL your Google accounts.")
 	fmt.Fprintln(out, "")
@@ -115,7 +115,7 @@ func RunSetupWizard(paths config.Paths, cfg *config.Config, opts WizardOptions) 
 			title: "Step 1/4: Create a free Google Cloud project",
 			url:   URLCreateProject,
 			notes: []string{
-				"Create a project (for example, 'my-agentdrive') or use an existing one.",
+				"Create a project (for example, 'my-bayfs') or use an existing one.",
 			},
 		},
 		{
@@ -129,7 +129,7 @@ func RunSetupWizard(paths config.Paths, cfg *config.Config, opts WizardOptions) 
 			title: "Step 3/4: Configure Google Auth Platform (Audience & Branding)",
 			url:   URLAuthOverview,
 			notes: []string{
-				"Click 'Get Started', enter App Name (e.g. 'My AgentDrive', avoid 'Google') and your email.",
+				"Click 'Get Started', enter App Name (e.g. 'My BayFS', avoid 'Google') and your email.",
 				"Select Audience = 'External' so any of your Gmail / Gemini accounts can sign in.",
 				"Then open Audience (" + URLAuthAudience + ") and choose one option:",
 				"  Fastest: stay in 'Testing' -> Test users -> '+ Add users' -> add your Gmail(s) (7-day token expiry).",

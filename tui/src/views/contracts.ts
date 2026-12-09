@@ -1,5 +1,5 @@
 import type { Frame, Key, Rect } from "tui"
-import type { AccountSummary, AgentDriveClient, MountStatusResponse } from "../client.ts"
+import type { AccountSummary, BayFSClient, MountStatusResponse } from "../client.ts"
 
 export type TabKey = "overview" | "treemap" | "hygiene" | "setup"
 
@@ -31,6 +31,6 @@ export interface SetupHealthController {
 }
 
 export type SetupHealthFactory = (
-  client: AgentDriveClient,
+  client: BayFSClient,
   callbacks: SetupHealthCallbacks,
 ) => SetupHealthController

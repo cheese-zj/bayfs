@@ -15,18 +15,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
 )
 
 // TestRealMacOSMountWebDAV exercises the live macOS kernel WebDAVFS client (`mount_webdav -S`)
 // end-to-end against DriveFS. Run with:
 //
-//	AGENTDRIVE_TEST_MACOS_MOUNT=1 go test -v -race -run TestRealMacOSMountWebDAV ./internal/mount/...
+//	BAYFS_TEST_MACOS_MOUNT=1 go test -v -race -run TestRealMacOSMountWebDAV ./internal/mount/...
 func TestRealMacOSMountWebDAV(t *testing.T) {
-	if os.Getenv("AGENTDRIVE_TEST_MACOS_MOUNT") != "1" {
-		t.Skip("set AGENTDRIVE_TEST_MACOS_MOUNT=1 to run live macOS mount_webdav integration test")
+	if os.Getenv("BAYFS_TEST_MACOS_MOUNT") != "1" {
+		t.Skip("set BAYFS_TEST_MACOS_MOUNT=1 to run live macOS mount_webdav integration test")
 	}
 
 	ctx := context.Background()
@@ -53,7 +53,7 @@ func TestRealMacOSMountWebDAV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root, err := lm.EnsureFolder(ctx, "root", "AgentDrive")
+	root, err := lm.EnsureFolder(ctx, "root", "BayFS")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestRealMacOSMountWebDAV(t *testing.T) {
 	go func() { _ = srvRW.Serve(lnRW) }()
 
 	urlRW := "http://" + lnRW.Addr().String()
-	if out, err := exec.Command("mount_webdav", "-S", "-v", "AgentDrive Test RW", urlRW, mntRW).CombinedOutput(); err != nil {
+	if out, err := exec.Command("mount_webdav", "-S", "-v", "BayFS Test RW", urlRW, mntRW).CombinedOutput(); err != nil {
 		t.Fatalf("mount_webdav RW failed: %v (%s)", err, string(out))
 	}
 	unmountRW := func() {
@@ -180,7 +180,7 @@ func TestRealMacOSMountWebDAV(t *testing.T) {
 	if err := os.WriteFile(pTmp, []byte("v2-atomic"), 0o644); err != nil {
 		t.Fatalf("WriteFile tmp: %v", err)
 	}
-	_ = exec.Command("xattr", "-w", "com.agentdrive.test", "ok", pTmp).Run()
+	_ = exec.Command("xattr", "-w", "com.bayfs.test", "ok", pTmp).Run()
 	if err := os.Rename(pTmp, pTarget); err != nil {
 		t.Fatalf("atomic Rename over existing: %v", err)
 	}
@@ -245,7 +245,7 @@ func TestRealMacOSMountWebDAV(t *testing.T) {
 	go func() { _ = srvRO.Serve(lnRO) }()
 
 	urlRO := "http://" + lnRO.Addr().String()
-	if out, err := exec.Command("mount_webdav", "-S", "-v", "AgentDrive Test RO", "-o", "rdonly", urlRO, mntRO).CombinedOutput(); err != nil {
+	if out, err := exec.Command("mount_webdav", "-S", "-v", "BayFS Test RO", "-o", "rdonly", urlRO, mntRO).CombinedOutput(); err != nil {
 		t.Fatalf("mount_webdav RO failed: %v (%s)", err, string(out))
 	}
 	defer func() {

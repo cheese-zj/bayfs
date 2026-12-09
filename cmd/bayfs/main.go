@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/cheese-zj/agentdrive/internal/cli"
+	"github.com/cheese-zj/bayfs/internal/cli"
 )
 
 func main() {

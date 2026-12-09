@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/drive"
 )
 
 func TestSyncResolveDuplicateAndIncremental(t *testing.T) {
@@ -21,7 +21,7 @@ func TestSyncResolveDuplicateAndIncremental(t *testing.T) {
 	defer store.Close()
 
 	fb := drive.NewFakeBackend("alice@example.com", 2*1024*1024*1024*1024)
-	root, err := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, err := fb.EnsureFolder(ctx, "root", "BayFS")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestRecursiveMarkTrashedAndNonBlockingWALSync(t *testing.T) {
 	defer store.Close()
 
 	fb := drive.NewFakeBackend("wal@example.com", 5*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	parent, _ := fb.EnsureFolder(ctx, root.ID, "Projects")
 	child, _ := fb.EnsureFolder(ctx, parent.ID, "Sub")
 	leaf, _ := fb.UploadNew(ctx, child.ID, "deep.txt", "text/plain", strings.NewReader("deep"))
@@ -179,14 +179,14 @@ func TestPurgeAccountAndListSubtreeDuplicateFolders(t *testing.T) {
 	defer store.Close()
 
 	fb1 := drive.NewFakeBackend("one@example.com", 1024*1024)
-	r1, _ := fb1.EnsureFolder(ctx, "root", "AgentDrive")
+	r1, _ := fb1.EnsureFolder(ctx, "root", "BayFS")
 	_, _ = fb1.UploadNew(ctx, r1.ID, "a.txt", "text/plain", strings.NewReader("alpha"))
 	if _, err := store.SyncAccount(ctx, "acct1", r1.ID, r1.Name, fb1, true); err != nil {
 		t.Fatal(err)
 	}
 
 	fb2 := drive.NewFakeBackend("two@example.com", 2*1024*1024)
-	r2, _ := fb2.EnsureFolder(ctx, "root", "AgentDrive")
+	r2, _ := fb2.EnsureFolder(ctx, "root", "BayFS")
 	_, _ = fb2.UploadNew(ctx, r2.ID, "b.txt", "text/plain", strings.NewReader("beta"))
 	if _, err := store.SyncAccount(ctx, "acct2", r2.ID, r2.Name, fb2, true); err != nil {
 		t.Fatal(err)
@@ -224,7 +224,7 @@ func TestPurgeAccountAndListSubtreeDuplicateFolders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PurgeAccount: %v", err)
 	}
-	if deleted < 2 { // My Drive + AgentDrive + a.txt
+	if deleted < 2 { // My Drive + BayFS + a.txt
 		t.Fatalf("PurgeAccount deleted = %d; want >= 2", deleted)
 	}
 	verAfter, _ := store.ChangeVersion()

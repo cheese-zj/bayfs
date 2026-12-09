@@ -113,9 +113,9 @@ func isWebDAVFSType(fsType string) bool {
 	return lower == "webdav" || lower == "davfs" || lower == "fuse.davfs" || strings.Contains(lower, "webdav") || strings.Contains(lower, "davfs")
 }
 
-func isAgentDriveMountCandidate(mountPoint, source, fsType string) bool {
+func isBayFSMountCandidate(mountPoint, source, fsType string) bool {
 	if isWebDAVFSType(fsType) {
-		return isLoopbackWebDAVSource(source) || strings.Contains(strings.ToLower(mountPoint), "agentdrive")
+		return isLoopbackWebDAVSource(source) || strings.Contains(strings.ToLower(mountPoint), "bayfs")
 	}
 	if strings.HasPrefix(strings.ToLower(fsType), "fuse") && isLoopbackWebDAVSource(source) {
 		return true
@@ -123,7 +123,7 @@ func isAgentDriveMountCandidate(mountPoint, source, fsType string) bool {
 	return false
 }
 
-// parseDarwinMountOutput extracts active agentdrive WebDAV mounts from macOS `mount` output.
+// parseDarwinMountOutput extracts active bayfs WebDAV mounts from macOS `mount` output.
 func parseDarwinMountOutput(r io.Reader) []WebDAVMountInfo {
 	out := []WebDAVMountInfo{}
 	scanner := bufio.NewScanner(r)
@@ -149,7 +149,7 @@ func parseDarwinMountOutput(r io.Reader) []WebDAVMountInfo {
 			fsType = optsStr[:comma]
 		}
 		fsType = strings.TrimSpace(fsType)
-		if isAgentDriveMountCandidate(mountPoint, source, fsType) {
+		if isBayFSMountCandidate(mountPoint, source, fsType) {
 			out = append(out, WebDAVMountInfo{
 				MountPoint: mountPoint,
 				Source:     source,
@@ -160,7 +160,7 @@ func parseDarwinMountOutput(r io.Reader) []WebDAVMountInfo {
 	return out
 }
 
-// parseLinuxWebDAVMountinfo extracts active agentdrive WebDAV mounts from Linux /proc/self/mountinfo.
+// parseLinuxWebDAVMountinfo extracts active bayfs WebDAV mounts from Linux /proc/self/mountinfo.
 func parseLinuxWebDAVMountinfo(r io.Reader) []WebDAVMountInfo {
 	out := []WebDAVMountInfo{}
 	scanner := bufio.NewScanner(r)
@@ -183,7 +183,7 @@ func parseLinuxWebDAVMountinfo(r io.Reader) []WebDAVMountInfo {
 		mountPoint := unescapeProcPath(fields[4])
 		fsType := fields[sepIdx+1]
 		source := unescapeProcPath(fields[sepIdx+2])
-		if isAgentDriveMountCandidate(mountPoint, source, fsType) {
+		if isBayFSMountCandidate(mountPoint, source, fsType) {
 			out = append(out, WebDAVMountInfo{
 				MountPoint: mountPoint,
 				Source:     source,
@@ -194,7 +194,7 @@ func parseLinuxWebDAVMountinfo(r io.Reader) []WebDAVMountInfo {
 	return out
 }
 
-// parseLinuxWebDAVMounts extracts active agentdrive WebDAV mounts from Linux /proc/mounts.
+// parseLinuxWebDAVMounts extracts active bayfs WebDAV mounts from Linux /proc/mounts.
 func parseLinuxWebDAVMounts(r io.Reader) []WebDAVMountInfo {
 	out := []WebDAVMountInfo{}
 	scanner := bufio.NewScanner(r)
@@ -207,7 +207,7 @@ func parseLinuxWebDAVMounts(r io.Reader) []WebDAVMountInfo {
 		source := unescapeProcPath(fields[0])
 		mountPoint := unescapeProcPath(fields[1])
 		fsType := fields[2]
-		if isAgentDriveMountCandidate(mountPoint, source, fsType) {
+		if isBayFSMountCandidate(mountPoint, source, fsType) {
 			out = append(out, WebDAVMountInfo{
 				MountPoint: mountPoint,
 				Source:     source,

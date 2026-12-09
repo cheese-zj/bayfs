@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/mount"
+	"github.com/cheese-zj/bayfs/internal/mount"
 	"github.com/spf13/cobra"
 )
 
@@ -195,7 +195,7 @@ On Linux, pass --mount-point or mount directly via GVfs (gio mount dav://127.0.0
 			if readWrite {
 				modeLabel = "read-write"
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "agentdrive mount serving %d account(s) (%s) at %s\n", len(accounts), modeLabel, url)
+			fmt.Fprintf(cmd.OutOrStdout(), "bayfs mount serving %d account(s) (%s) at %s\n", len(accounts), modeLabel, url)
 
 			accountLabel := ""
 			if len(accounts) == 1 {
@@ -251,13 +251,13 @@ On Linux, pass --mount-point or mount directly via GVfs (gio mount dav://127.0.0
 
 	cmd.Flags().BoolVar(&allAccounts, "all", false, "Mount all connected accounts as top-level subfolders (or domains with --native)")
 	cmd.Flags().BoolVar(&nativeFP, "native", false, "Mount via macOS File Provider directly in Finder Locations (~/Library/CloudStorage, no 127.0.0.1 wrapper)")
-	cmd.Flags().BoolVar(&reinstallApp, "reinstall-app", false, "Force rebuilding and re-registering ~/Applications/AgentDrive.app (with --native)")
+	cmd.Flags().BoolVar(&reinstallApp, "reinstall-app", false, "Force rebuilding and re-registering ~/Applications/BayFS.app (with --native)")
 	cmd.Flags().BoolVar(&removeOnExit, "remove-on-exit", false, "Unregister File Provider domain(s) on exit (with --native; default false preserves macOS enable state)")
 	cmd.Flags().StringVar(&addr, "addr", "127.0.0.1:8787", "Loopback bind address (default 127.0.0.1:8789 with --native)")
 	cmd.Flags().BoolVar(&readWrite, "read-write", false, "Allow writes through the mount (default read-only)")
 	cmd.Flags().StringVar(&mountPoint, "mount-point", "", "Local directory to mount automatically (macOS mount_webdav; Linux davfs2/GVfs)")
-	cmd.Flags().StringVar(&volumeName, "volume-name", "", "macOS Finder volume name (default \"AgentDrive\" or \"AgentDrive (<account>)\")")
-	cmd.Flags().StringVar(&cacheDir, "cache-dir", "", "Persistent local disk cache directory (default ~/.cache/agentdrive/mount on Linux, ~/Library/Caches/agentdrive/mount on macOS)")
+	cmd.Flags().StringVar(&volumeName, "volume-name", "", "macOS Finder volume name (default \"BayFS\" or \"BayFS (<account>)\")")
+	cmd.Flags().StringVar(&cacheDir, "cache-dir", "", "Persistent local disk cache directory (default ~/.cache/bayfs/mount on Linux, ~/Library/Caches/bayfs/mount on macOS)")
 	cmd.Flags().Int64Var(&diskCacheBytes, "disk-cache-bytes", 2*1024*1024*1024, "Persistent local disk cache size in bytes (0 to disable)")
 	cmd.Flags().Int64Var(&chunkBytes, "chunk-bytes", 4*1024*1024, "Aligned range chunk size for streaming large files")
 	cmd.Flags().DurationVar(&refreshInterval, "refresh-interval", 60*time.Second, "Background incremental index refresh interval (0 to disable)")
@@ -309,7 +309,7 @@ type MountStatusReport struct {
 func newMountStatusCmd(st *rootState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
-		Short: "Inspect active agentdrive WebDAV mounts and macOS File Provider status",
+		Short: "Inspect active bayfs WebDAV mounts and macOS File Provider status",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := runContext(cmd)
 			mounts := listActiveWebDAVMounts(ctx)

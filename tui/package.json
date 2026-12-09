@@ -1,11 +1,11 @@
 {
-  "name": "agentdrive-tui",
+  "name": "bayfs-tui",
   "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node src/index.ts",
-    "build": "scriptc build --strip --no-keep-llvm src/index.ts -o ../bin/agentdrive-tui",
+    "build": "scriptc build --strip --no-keep-llvm src/index.ts -o ../bin/bayfs-tui",
     "coverage": "scriptc coverage src/index.ts",
     "test": "node --test test/*.test.ts"
   },

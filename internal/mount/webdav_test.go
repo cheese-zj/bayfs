@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
 )
 
 // countingBackend wraps a drive.Backend to verify zero-download PROPFIND/HEAD,
@@ -83,8 +83,8 @@ func TestWebDAVMountMultiAccountJunkFilterAndGuards(t *testing.T) {
 	defer store.Close()
 
 	fbPersonal := drive.NewFakeBackend("personal@example.com", 5*1024*1024*1024*1024)
-	pRoot, _ := fbPersonal.EnsureFolder(ctx, "root", "AgentDrive")
-	_, _ = fbPersonal.UploadNew(ctx, pRoot.ID, "hello.txt", "text/plain", strings.NewReader("hello from agentdrive mount"))
+	pRoot, _ := fbPersonal.EnsureFolder(ctx, "root", "BayFS")
+	_, _ = fbPersonal.UploadNew(ctx, pRoot.ID, "hello.txt", "text/plain", strings.NewReader("hello from bayfs mount"))
 	fbPersonal.PutGoogleDoc(pRoot.ID, "Spec", drive.MimeGoogleDoc, "text/markdown", []byte("# Spec\nMount works!\n"))
 	_, _ = store.SyncAccount(ctx, "personal", pRoot.ID, pRoot.Name, fbPersonal, true)
 
@@ -112,7 +112,7 @@ func TestWebDAVMountMultiAccountJunkFilterAndGuards(t *testing.T) {
 
 	// 1. GET regular file from personal account.
 	rec := doDAV(handler, "GET", "/personal/hello.txt", "", nil)
-	if rec.Code != 200 || rec.Body.String() != "hello from agentdrive mount" {
+	if rec.Code != 200 || rec.Body.String() != "hello from bayfs mount" {
 		t.Fatalf("GET /personal/hello.txt = %d %q", rec.Code, rec.Body.String())
 	}
 
@@ -173,7 +173,7 @@ func TestWebDAVStormGuardAndCache(t *testing.T) {
 	defer store.Close()
 
 	fb := drive.NewFakeBackend("dev@example.com", 5*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	for i := 1; i <= 4; i++ {
 		_, _ = fb.UploadNew(ctx, root.ID, fmt.Sprintf("f%d.txt", i), "text/plain", strings.NewReader(fmt.Sprintf("payload-%d", i)))
 	}
@@ -238,7 +238,7 @@ func TestZeroDownloadPropfindHeadAndDuplicates(t *testing.T) {
 	defer store.Close()
 
 	fb := drive.NewFakeBackend("dev@example.com", 5*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	_, _ = fb.UploadNew(ctx, root.ID, "budget.csv", "text/csv", strings.NewReader("old-2025"))
 	time.Sleep(2 * time.Millisecond)
 	_, _ = fb.UploadNew(ctx, root.ID, "budget.csv", "text/csv", strings.NewReader("new-2026"))
@@ -311,7 +311,7 @@ func TestMacOSWriteCoalescingSidecarsLocksMoveAndProppatchSafety(t *testing.T) {
 	defer store.Close()
 
 	fb := drive.NewFakeBackend("dev@example.com", 5*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	_, _ = fb.UploadNew(ctx, root.ID, "precious.txt", "text/plain", strings.NewReader("never-wipe-me"))
 	_, _ = store.SyncAccount(ctx, "personal", root.ID, root.Name, fb, true)
 
@@ -447,7 +447,7 @@ func TestSingleflightChunkedRangeAndPersistentDiskCache(t *testing.T) {
 		payload[i] = byte((i*31 + 7) % 251)
 	}
 	fb := drive.NewFakeBackend("dev@example.com", 5*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	_, _ = fb.UploadNew(ctx, root.ID, "small.bin", "application/octet-stream", bytes.NewReader([]byte("small-payload-12345")))
 	_, _ = fb.UploadNew(ctx, root.ID, "large.bin", "application/octet-stream", bytes.NewReader(payload))
 	_, _ = store.SyncAccount(ctx, "personal", root.ID, root.Name, fb, true)
@@ -576,7 +576,7 @@ func TestAdversarialHardeningSuite(t *testing.T) {
 	defer store.Close()
 
 	fb := drive.NewFakeBackend("hard@example.com", 5*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	_, _ = fb.EnsureFolder(ctx, root.ID, "FolderA")
 	_, _ = fb.UploadNew(ctx, root.ID, "Caf\u00e9.txt", "text/plain", strings.NewReader("nfc-v1"))
 	_, _ = fb.UploadNew(ctx, root.ID, "readme.md", "text/markdown", strings.NewReader("case-test"))
@@ -696,7 +696,7 @@ func BenchmarkPropfind1000Files(b *testing.B) {
 	defer store.Close()
 
 	fb := drive.NewFakeBackend("bench@example.com", 5*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	for i := 0; i < 1000; i++ {
 		_, _ = fb.UploadNew(ctx, root.ID, fmt.Sprintf("file-%04d.txt", i), "text/plain", strings.NewReader("x"))
 	}

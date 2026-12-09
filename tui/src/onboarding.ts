@@ -28,7 +28,7 @@ import {
 } from "./anim.ts"
 import {
   type AccountSummary,
-  type AgentDriveClient,
+  type BayFSClient,
   type AuthScanResult,
   formatBytes,
   LoginController,
@@ -56,13 +56,13 @@ export interface McpClientSnippet {
   lines: readonly string[]
 }
 
-export const AGENT_SKILLS_INSTALL_CMD = "npx skills add cheese-zj/agentdrive"
+export const AGENT_SKILLS_INSTALL_CMD = "npx skills add cheese-zj/bayfs"
 
 const STDIO_MCP_JSON = JSON.stringify(
   {
     mcpServers: {
-      agentdrive: {
-        command: "agentdrive",
+      bayfs: {
+        command: "bayfs",
         args: ["mcp"],
       },
     },
@@ -77,12 +77,12 @@ export const MCP_CLIENT_SNIPPETS: readonly McpClientSnippet[] = [
     label: "Claude Code",
     shortLabel: "Claude",
     targetPath: "CLI registration",
-    copyText: "claude mcp add agentdrive -- agentdrive mcp",
+    copyText: "claude mcp add bayfs -- bayfs mcp",
     lines: [
       "# Register the 18-tool Google Drive MCP server in Claude Code:",
-      "claude mcp add agentdrive -- agentdrive mcp",
+      "claude mcp add bayfs -- bayfs mcp",
       "",
-      "# Optional companion skills (agentdrive + agentdrive-organizer):",
+      "# Optional companion skills (bayfs + bayfs-organizer):",
       AGENT_SKILLS_INSTALL_CMD,
     ],
   },
@@ -99,11 +99,11 @@ export const MCP_CLIENT_SNIPPETS: readonly McpClientSnippet[] = [
     label: "Codex CLI",
     shortLabel: "Codex",
     targetPath: "~/.codex/config.toml",
-    copyText: '[mcp_servers.agentdrive]\ncommand = "agentdrive"\nargs = ["mcp"]',
+    copyText: '[mcp_servers.bayfs]\ncommand = "bayfs"\nargs = ["mcp"]',
     lines: [
       "# Add to ~/.codex/config.toml:",
-      "[mcp_servers.agentdrive]",
-      'command = "agentdrive"',
+      "[mcp_servers.bayfs]",
+      'command = "bayfs"',
       'args = ["mcp"]',
     ],
   },
@@ -143,7 +143,7 @@ const CLOUD_STEPS = [
   {
     id: "create_project",
     title: "1. Create a free Google Cloud project",
-    detail: "Name it e.g. 'my-agentdrive' and click Create.",
+    detail: "Name it e.g. 'my-bayfs' and click Create.",
     urlKey: "create_project" as const,
   },
   {
@@ -176,7 +176,7 @@ const ISOLATION_MODES: readonly {
     id: "agent-disk",
     label: "agent-disk  (Recommended)",
     scope: "drive.file",
-    detail: "Isolated AgentDrive/ folder only. Personal files stay completely untouched.",
+    detail: "Isolated BayFS/ folder only. Personal files stay completely untouched.",
   },
   {
     id: "readonly",
@@ -205,7 +205,7 @@ interface HitBox {
 }
 
 export class OnboardingStudio {
-  private readonly client: AgentDriveClient
+  private readonly client: BayFSClient
   private readonly cb: OnboardingCallbacks
   private readonly loginCtrl: LoginController
   private readonly scanDirOverride?: string
@@ -237,14 +237,14 @@ export class OnboardingStudio {
   accountAlias = "personal"
   selectedModeIdx = 0
   noBrowser = false
-  rootFolder = "AgentDrive"
+  rootFolder = "BayFS"
   editingRootFolder = false
 
   // Stage 3: Ready + MCP copy
   selectedMcpIdx = 0
   private mcpTabHits: HitBox[] = []
 
-  constructor(client: AgentDriveClient, cb: OnboardingCallbacks, scanDirOverride?: string) {
+  constructor(client: BayFSClient, cb: OnboardingCallbacks, scanDirOverride?: string) {
     this.client = client
     this.cb = cb
     this.scanDirOverride = scanDirOverride
@@ -302,7 +302,7 @@ export class OnboardingStudio {
         if (existing.mode === "agent-disk" && existing.root_folder_name) {
           this.rootFolder = existing.root_folder_name
         } else {
-          this.rootFolder = "AgentDrive"
+          this.rootFolder = "BayFS"
         }
       }
     } else {
@@ -317,7 +317,7 @@ export class OnboardingStudio {
         this.accountAlias = `drive-${idx}`
       }
       this.selectedModeIdx = 0
-      this.rootFolder = "AgentDrive"
+      this.rootFolder = "BayFS"
     }
     this.editingRootFolder = false
     this.setStage("account")
@@ -457,20 +457,20 @@ export class OnboardingStudio {
       return
     }
 
-    const dest = mkdtempSync(join(tmpdir(), "agentdrive-demo-tui-"))
+    const dest = mkdtempSync(join(tmpdir(), "bayfs-demo-tui-"))
     this.client
-      .seedDemoSandboxAsync(dest, "hard")
+      .seedDemoSandboxAsync(dest, "showcase")
       .then((res) => {
         if (this.disposed) return
         this.seedingDemo = false
         this.client.setEnv({
           ...this.client.env,
-          AGENTDRIVE_CONFIG_DIR: res.config_dir,
-          AGENTDRIVE_DATA_DIR: res.data_dir,
-          AGENTDRIVE_MOCK_DIR: res.mock_dir,
+          BAYFS_CONFIG_DIR: res.config_dir,
+          BAYFS_DATA_DIR: res.data_dir,
+          BAYFS_MOCK_DIR: res.mock_dir,
         })
         void Promise.resolve(this.cb.onAccountsChanged())
-        this.cb.onStatus("Offline demo ready · personal + work Drives indexed in SQLite")
+        this.cb.onStatus("Offline 9 TB demo ready · personal + studio-5tb + work indexed in SQLite")
         this.cb.onEnterWorkspace("explorer")
       })
       .catch((err) => {
@@ -497,7 +497,7 @@ export class OnboardingStudio {
     const mode = ISOLATION_MODES[this.selectedModeIdx]?.id ?? "agent-disk"
     const options: LoginOptions = {
       noBrowser: this.noBrowser,
-      rootFolder: mode === "agent-disk" ? (this.rootFolder.trim() || "AgentDrive") : undefined,
+      rootFolder: mode === "agent-disk" ? (this.rootFolder.trim() || "BayFS") : undefined,
     }
     this.editingRootFolder = false
     const modeHint = this.noBrowser ? `${mode}, --no-browser` : mode
@@ -720,11 +720,11 @@ export class OnboardingStudio {
 
     // Right pane: Why BYO OAuth + Safety Guarantees card.
     const infoInner = drawHairlinePanel(frame, rightPane, {
-      title: "Why agentdrive MCP",
+      title: "Why bayfs MCP",
       badge: "18 tools",
     })
     const bullets: readonly [string, string][] = [
-      ["Isolated by default", "drive.file restricts agents to AgentDrive/"],
+      ["Isolated by default", "drive.file restricts agents to BayFS/"],
       ["Instant SQLite index", "tree/ls/audit in <5 ms with 0 API calls"],
       ["Atomic 1-click undo", "Every plan writes a rollback journal"],
       process.platform === "darwin"
@@ -1149,13 +1149,13 @@ export class OnboardingStudio {
           label: "Root Folder Name",
           autoFocus: true,
           disabled: loginRunning,
-          placeholder: "AgentDrive",
+          placeholder: "BayFS",
           value: this.rootFolder,
           onValueChange: (val) => {
             this.rootFolder = val
           },
           onSubmit: (val) => {
-            this.rootFolder = val.trim() || "AgentDrive"
+            this.rootFolder = val.trim() || "BayFS"
             this.editingRootFolder = false
             this.pendingFocusId = "onboarding-mode-list"
             this.cb.onStatus(`Isolated root folder set to "${this.rootFolder}"`)
@@ -1171,7 +1171,7 @@ export class OnboardingStudio {
           }),
       )
     } else if (activeMode.id === "agent-disk") {
-      const folderDisplay = this.rootFolder.trim() || "AgentDrive"
+      const folderDisplay = this.rootFolder.trim() || "BayFS"
       text(
         frame,
         optionsArea.x + 1,
@@ -1293,7 +1293,7 @@ export class OnboardingStudio {
     const headline =
       accts.length > 0
         ? `  ✓  ${accts.length} Google Drive account(s) connected & indexed in SQLite  `
-        : "  ◆  Wire agentdrive into Claude Code, Cursor, Codex, Gemini CLI, or Antigravity  "
+        : "  ◆  Wire bayfs into Claude Code, Cursor, Codex, Gemini CLI, or Antigravity  "
     const hx = topBanner.x + Math.max(1, Math.floor((topBanner.columns - headline.length) / 2))
     text(
       frame,
@@ -1451,7 +1451,7 @@ export class OnboardingStudio {
         frame,
         skillsArea.x + 1,
         skillsArea.y + 2,
-        truncate("Installs agentdrive + agentdrive-organizer skills.", Math.max(8, skillsArea.columns - 2)),
+        truncate("Installs bayfs + bayfs-organizer skills.", Math.max(8, skillsArea.columns - 2)),
         MUTED_BG,
         skillsArea,
       )

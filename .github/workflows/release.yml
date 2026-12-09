@@ -56,42 +56,42 @@ jobs:
           rm -rf dist
           mkdir -p dist
           VERSION="${{ steps.meta.outputs.version }}"
-          LDFLAGS="-s -w -X github.com/cheese-zj/agentdrive/internal/cli.Version=${VERSION}"
+          LDFLAGS="-s -w -X github.com/cheese-zj/bayfs/internal/cli.Version=${VERSION}"
 
           # darwin/arm64 (native on macos-latest)
           STAGE="dist/stage_darwin_arm64"
           mkdir -p "${STAGE}"
           echo "Building darwin/arm64..."
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
-          ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/agentdrive-tui"
-          codesign --force --sign - "${STAGE}/agentdrive"
-          codesign --force --sign - "${STAGE}/agentdrive-tui"
-          file "${STAGE}/agentdrive" "${STAGE}/agentdrive-tui"
-          file "${STAGE}/agentdrive" | grep -q "Mach-O 64-bit executable arm64"
-          file "${STAGE}/agentdrive-tui" | grep -q "Mach-O 64-bit executable arm64"
-          codesign --verify --verbose=2 "${STAGE}/agentdrive"
-          codesign --verify --verbose=2 "${STAGE}/agentdrive-tui"
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/bayfs" ./cmd/bayfs
+          ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/bayfs-tui"
+          codesign --force --sign - "${STAGE}/bayfs"
+          codesign --force --sign - "${STAGE}/bayfs-tui"
+          file "${STAGE}/bayfs" "${STAGE}/bayfs-tui"
+          file "${STAGE}/bayfs" | grep -q "Mach-O 64-bit executable arm64"
+          file "${STAGE}/bayfs-tui" | grep -q "Mach-O 64-bit executable arm64"
+          codesign --verify --verbose=2 "${STAGE}/bayfs"
+          codesign --verify --verbose=2 "${STAGE}/bayfs-tui"
           cp LICENSE README.md "${STAGE}/"
-          tar -czf "dist/agentdrive_darwin_arm64.tar.gz" -C "${STAGE}" agentdrive agentdrive-tui LICENSE README.md
+          tar -czf "dist/bayfs_darwin_arm64.tar.gz" -C "${STAGE}" bayfs bayfs-tui LICENSE README.md
           rm -rf "${STAGE}"
 
           # darwin/amd64 (cross-compiled on macos-latest arm64)
           STAGE="dist/stage_darwin_amd64"
           mkdir -p "${STAGE}"
           echo "Building darwin/amd64..."
-          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
+          CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/bayfs" ./cmd/bayfs
           SCRIPTC_TARGET=x86_64-apple-macosx14.0.0 \
           SCRIPTC_RUNTIME_PACK="$(pwd)/tui/node_modules/@scriptc/runtime-darwin-x64" \
-            ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/agentdrive-tui"
-          codesign --force --sign - "${STAGE}/agentdrive"
-          codesign --force --sign - "${STAGE}/agentdrive-tui"
-          file "${STAGE}/agentdrive" "${STAGE}/agentdrive-tui"
-          file "${STAGE}/agentdrive" | grep -q "Mach-O 64-bit executable x86_64"
-          file "${STAGE}/agentdrive-tui" | grep -q "Mach-O 64-bit executable x86_64"
-          codesign --verify --verbose=2 "${STAGE}/agentdrive"
-          codesign --verify --verbose=2 "${STAGE}/agentdrive-tui"
+            ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/bayfs-tui"
+          codesign --force --sign - "${STAGE}/bayfs"
+          codesign --force --sign - "${STAGE}/bayfs-tui"
+          file "${STAGE}/bayfs" "${STAGE}/bayfs-tui"
+          file "${STAGE}/bayfs" | grep -q "Mach-O 64-bit executable x86_64"
+          file "${STAGE}/bayfs-tui" | grep -q "Mach-O 64-bit executable x86_64"
+          codesign --verify --verbose=2 "${STAGE}/bayfs"
+          codesign --verify --verbose=2 "${STAGE}/bayfs-tui"
           cp LICENSE README.md "${STAGE}/"
-          tar -czf "dist/agentdrive_darwin_amd64.tar.gz" -C "${STAGE}" agentdrive agentdrive-tui LICENSE README.md
+          tar -czf "dist/bayfs_darwin_amd64.tar.gz" -C "${STAGE}" bayfs bayfs-tui LICENSE README.md
           rm -rf "${STAGE}"
 
           ls -lh dist/
@@ -100,7 +100,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dist-darwin
-          path: dist/agentdrive_darwin_*.tar.gz
+          path: dist/bayfs_darwin_*.tar.gz
           if-no-files-found: error
 
   build-linux:
@@ -149,36 +149,36 @@ jobs:
           rm -rf dist
           mkdir -p dist
           VERSION="${{ steps.meta.outputs.version }}"
-          LDFLAGS="-s -w -X github.com/cheese-zj/agentdrive/internal/cli.Version=${VERSION}"
+          LDFLAGS="-s -w -X github.com/cheese-zj/bayfs/internal/cli.Version=${VERSION}"
 
           # linux/amd64 (static musl ELF)
           STAGE="dist/stage_linux_amd64"
           mkdir -p "${STAGE}"
           echo "Building linux/amd64..."
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/bayfs" ./cmd/bayfs
           SCRIPTC_TARGET=x86_64-linux-musl \
           SCRIPTC_RUNTIME_PACK="$(pwd)/tui/node_modules/@scriptc/runtime-linux-x64-musl" \
-            ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/agentdrive-tui"
-          file "${STAGE}/agentdrive" "${STAGE}/agentdrive-tui"
-          file "${STAGE}/agentdrive" | grep -Eq "ELF 64-bit.*x86-64.*static(ally|-pie) linked"
-          file "${STAGE}/agentdrive-tui" | grep -Eq "ELF 64-bit.*x86-64.*static(ally|-pie) linked"
+            ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/bayfs-tui"
+          file "${STAGE}/bayfs" "${STAGE}/bayfs-tui"
+          file "${STAGE}/bayfs" | grep -Eq "ELF 64-bit.*x86-64.*static(ally|-pie) linked"
+          file "${STAGE}/bayfs-tui" | grep -Eq "ELF 64-bit.*x86-64.*static(ally|-pie) linked"
           cp LICENSE README.md "${STAGE}/"
-          tar -czf "dist/agentdrive_linux_amd64.tar.gz" -C "${STAGE}" agentdrive agentdrive-tui LICENSE README.md
+          tar -czf "dist/bayfs_linux_amd64.tar.gz" -C "${STAGE}" bayfs bayfs-tui LICENSE README.md
           rm -rf "${STAGE}"
 
           # linux/arm64 (static musl ELF)
           STAGE="dist/stage_linux_arm64"
           mkdir -p "${STAGE}"
           echo "Building linux/arm64..."
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/agentdrive" ./cmd/agentdrive
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="${LDFLAGS}" -o "${STAGE}/bayfs" ./cmd/bayfs
           SCRIPTC_TARGET=aarch64-linux-musl \
           SCRIPTC_RUNTIME_PACK="$(pwd)/tui/node_modules/@scriptc/runtime-linux-arm64-musl" \
-            ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/agentdrive-tui"
-          file "${STAGE}/agentdrive" "${STAGE}/agentdrive-tui"
-          file "${STAGE}/agentdrive" | grep -Eq "ELF 64-bit.*ARM aarch64.*static(ally|-pie) linked"
-          file "${STAGE}/agentdrive-tui" | grep -Eq "ELF 64-bit.*ARM aarch64.*static(ally|-pie) linked"
+            ./tui/node_modules/.bin/scriptc build --strip --no-keep-llvm tui/src/index.ts -o "${STAGE}/bayfs-tui"
+          file "${STAGE}/bayfs" "${STAGE}/bayfs-tui"
+          file "${STAGE}/bayfs" | grep -Eq "ELF 64-bit.*ARM aarch64.*static(ally|-pie) linked"
+          file "${STAGE}/bayfs-tui" | grep -Eq "ELF 64-bit.*ARM aarch64.*static(ally|-pie) linked"
           cp LICENSE README.md "${STAGE}/"
-          tar -czf "dist/agentdrive_linux_arm64.tar.gz" -C "${STAGE}" agentdrive agentdrive-tui LICENSE README.md
+          tar -czf "dist/bayfs_linux_arm64.tar.gz" -C "${STAGE}" bayfs bayfs-tui LICENSE README.md
           rm -rf "${STAGE}"
 
           ls -lh dist/
@@ -187,7 +187,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dist-linux
-          path: dist/agentdrive_linux_*.tar.gz
+          path: dist/bayfs_linux_*.tar.gz
           if-no-files-found: error
 
   publish:
@@ -219,9 +219,9 @@ jobs:
         run: |
           set -euo pipefail
           for target in darwin_arm64 darwin_amd64 linux_amd64 linux_arm64; do
-            test -f "dist/agentdrive_${target}.tar.gz"
+            test -f "dist/bayfs_${target}.tar.gz"
           done
-          (cd dist && sha256sum agentdrive_*.tar.gz > checksums.txt)
+          (cd dist && sha256sum bayfs_*.tar.gz > checksums.txt)
           ls -lh dist/
           cat dist/checksums.txt
 
@@ -231,9 +231,9 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" dist/agentdrive_*.tar.gz dist/checksums.txt --clobber
+            gh release upload "${TAG}" dist/bayfs_*.tar.gz dist/checksums.txt --clobber
           else
-            gh release create "${TAG}" dist/agentdrive_*.tar.gz dist/checksums.txt \
-              --title "agentdrive ${TAG}" \
+            gh release create "${TAG}" dist/bayfs_*.tar.gz dist/checksums.txt \
+              --title "bayfs ${TAG}" \
               --generate-notes
           fi

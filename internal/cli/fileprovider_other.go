@@ -8,8 +8,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/mount"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/mount"
 	"github.com/spf13/cobra"
 )
 
@@ -32,7 +32,7 @@ func runNativeFileProviderMount(
 	_ nativeMountOptions,
 	_ func(string, ...any),
 ) error {
-	return fmt.Errorf("--native File Provider mount is only supported on macOS; on %s, use loopback WebDAV instead (`agentdrive mount --all`)", runtime.GOOS)
+	return fmt.Errorf("--native File Provider mount is only supported on macOS; on %s, use loopback WebDAV instead (`bayfs mount --all`)", runtime.GOOS)
 }
 
 func isNativeFileProviderInstalled() bool {

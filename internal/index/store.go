@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/drive"
 	_ "modernc.org/sqlite"
 )
 
@@ -450,7 +450,7 @@ func (s *Store) GetFile(account, id string) (*drive.File, error) {
 	row := s.readDB.QueryRow(`SELECT `+fileSelectCols+` FROM files f WHERE f.account = ? AND f.id = ?`, account, id)
 	f, err := scanFile(row)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, fmt.Errorf("file %s:id:%s not found in local index (try `agentdrive sync %s`)", account, id, account)
+		return nil, fmt.Errorf("file %s:id:%s not found in local index (try `bayfs sync %s`)", account, id, account)
 	}
 	return f, err
 }

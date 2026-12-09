@@ -1,7 +1,7 @@
 import { runApp } from "tui"
 import { agentServer } from "tui/agent"
-import { createAgentDriveApp, type InitialTuiOptions } from "./app.ts"
-import { AgentDriveClient } from "./client.ts"
+import { createBayFSApp, type InitialTuiOptions } from "./app.ts"
+import { BayFSClient } from "./client.ts"
 
 interface ParsedCliOptions {
   tuiOpts: InitialTuiOptions
@@ -16,7 +16,7 @@ function isTruthyEnv(val: string | undefined): boolean {
 
 function parseArgs(argv: string[]): ParsedCliOptions {
   const tuiOpts: InitialTuiOptions = {}
-  let enableAgent = isTruthyEnv(process.env.AGENTDRIVE_TUI_AGENT)
+  let enableAgent = isTruthyEnv(process.env.BAYFS_TUI_AGENT)
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -73,9 +73,9 @@ function parseArgs(argv: string[]): ParsedCliOptions {
 }
 
 const { tuiOpts, enableAgent } = parseArgs(process.argv.slice(2))
-const client = new AgentDriveClient()
+const client = new BayFSClient()
 let exitApp: (code?: number) => void = (code = 0) => process.exit(code)
-const { view, keys, theme, cleanup } = createAgentDriveApp(client, {
+const { view, keys, theme, cleanup } = createBayFSApp(client, {
   ...tuiOpts,
   onExit: (code) => exitApp(code),
 })
@@ -89,7 +89,7 @@ const app = runApp({
   ...(enableAgent
     ? {
         agent: agentServer({
-          name: "agentdrive-tui",
+          name: "bayfs-tui",
           allow: () => true,
         }),
       }

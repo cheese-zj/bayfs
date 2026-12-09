@@ -3,18 +3,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createTestApp } from "tui"
-import { createAgentDriveApp } from "../src/app.ts"
-import { AgentDriveClient, resolveBinaryPath } from "../src/client.ts"
+import { createBayFSApp } from "../src/app.ts"
+import { BayFSClient, resolveBinaryPath } from "../src/client.ts"
 
-const labDir = mkdtempSync(join(tmpdir(), "agentdrive-tui-snap-"))
+const labDir = mkdtempSync(join(tmpdir(), "bayfs-tui-snap-"))
 try {
   const bin = resolveBinaryPath()
   execFileSync(bin, ["demo", "seed", labDir, "--scenario", "hard", "--json"], { encoding: "utf8" })
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    AGENTDRIVE_CONFIG_DIR: join(labDir, "config"),
-    AGENTDRIVE_DATA_DIR: join(labDir, "data"),
-    AGENTDRIVE_MOCK_DIR: join(labDir, "mock"),
+    BAYFS_CONFIG_DIR: join(labDir, "config"),
+    BAYFS_DATA_DIR: join(labDir, "data"),
+    BAYFS_MOCK_DIR: join(labDir, "mock"),
   }
   const wsDir = join(labDir, "ws")
   mkdirSync(wsDir, { recursive: true })
@@ -22,8 +22,8 @@ try {
   execFileSync(bin, ["workspace", "pull", "--dir", wsDir, "--no-refresh"], { env })
   writeFileSync(join(wsDir, "final_v2_FINAL_draft.md"), "# Paper Abstract: Nested Policy Control\nImproved latency by 3.2x on Apple Silicon.\n")
 
-  const client = new AgentDriveClient(bin, env)
-  const { view, keys, theme, cleanup } = createAgentDriveApp(client, { workspaceDir: wsDir })
+  const client = new BayFSClient(bin, env)
+  const { view, keys, theme, cleanup } = createBayFSApp(client, { workspaceDir: wsDir })
   const app = createTestApp({ columns: 118, rows: 24, view, keys, theme })
 
   const dump = (title: string) => {

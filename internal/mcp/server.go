@@ -7,13 +7,13 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/cheese-zj/agentdrive/internal/app"
-	"github.com/cheese-zj/agentdrive/internal/organize"
-	"github.com/cheese-zj/agentdrive/internal/workspace"
+	"github.com/cheese-zj/bayfs/internal/app"
+	"github.com/cheese-zj/bayfs/internal/organize"
+	"github.com/cheese-zj/bayfs/internal/workspace"
 )
 
 const (
-	ServerName      = "agentdrive"
+	ServerName      = "bayfs"
 	ProtocolVersion = "2024-11-05"
 )
 
@@ -611,7 +611,7 @@ func toolCatalog() []toolDefinition {
 		},
 		{
 			Name:        "drive_workspace_pull",
-			Description: "Pull remote files from a bound agentdrive workspace into the local directory with size guards and conflict protection.",
+			Description: "Pull remote files from a bound bayfs workspace into the local directory with size guards and conflict protection.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

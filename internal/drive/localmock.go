@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const EnvMockDir = "AGENTDRIVE_MOCK_DIR"
+const EnvMockDir = "BAYFS_MOCK_DIR"
 
 type mockDiskState struct {
 	RootID  string                       `json:"root_id"`
@@ -246,6 +246,113 @@ func (m *LocalMockBackend) SeedVirtualLargeFile(parentID, name, mimeType string,
 	st.Files[id] = meta
 	st.Changes = append(st.Changes, Change{FileID: id, File: cloneFile(meta)})
 	_ = os.WriteFile(m.blobPath(id), []byte("placeholder-virtual-large-blob"), 0o644)
+	if err := m.saveLocked(st); err != nil {
+		return nil, err
+	}
+	return cloneFile(meta), nil
+}
+
+// MockSeedMeta describes optional metadata for seeding rich showcase files without disk bloat.
+type MockSeedMeta struct {
+	Size         int64
+	MD5          string
+	ModifiedTime time.Time
+	Shared       bool
+	Trashed      bool
+	Content      string
+}
+
+// SeedRichFile inserts a virtual or text file with explicit size, MD5, timestamp, shared, and trashed flags.
+func (m *LocalMockBackend) SeedRichFile(parentID, name, mimeType string, opts MockSeedMeta) (*File, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st, err := m.loadLocked()
+	if err != nil {
+		return nil, err
+	}
+	if parentID == "" || parentID == "root" {
+		parentID = st.RootID
+	}
+	st.Seq++
+	id := fmt.Sprintf("fil_%04d", st.Seq)
+	mod := opts.ModifiedTime
+	if mod.IsZero() {
+		mod = time.Now().UTC()
+	}
+	body := opts.Content
+	if body == "" {
+		body = "virtual-showcase-blob:" + name
+	}
+	size := opts.Size
+	if size == 0 && opts.Content != "" {
+		size = int64(len(opts.Content))
+	}
+	md5Hex := opts.MD5
+	if md5Hex == "" {
+		sum := md5.Sum([]byte(fmt.Sprintf("%s:%s:%s:%d:%s", st.Quota.Email, parentID, name, size, body)))
+		md5Hex = hex.EncodeToString(sum[:])
+	}
+	meta := &File{
+		ID:           id,
+		Name:         name,
+		MimeType:     mimeType,
+		Size:         size,
+		MD5:          md5Hex,
+		ModifiedTime: mod.UTC(),
+		Trashed:      opts.Trashed,
+		Parents:      []string{parentID},
+		WebViewLink:  "https://drive.google.com/file/d/" + id + "/view",
+		Shared:       opts.Shared,
+		OwnedByMe:    true,
+	}
+	st.Files[id] = meta
+	st.Changes = append(st.Changes, Change{FileID: id, File: cloneFile(meta)})
+	_ = os.WriteFile(m.blobPath(id), []byte(body), 0o644)
+	if err := m.saveLocked(st); err != nil {
+		return nil, err
+	}
+	return cloneFile(meta), nil
+}
+
+// SeedRichGoogleDoc inserts a Google Workspace document with explicit timestamp and shared flags.
+func (m *LocalMockBackend) SeedRichGoogleDoc(parentID, name, nativeMime, exportMime, content string, mod time.Time, shared bool) (*File, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st, err := m.loadLocked()
+	if err != nil {
+		return nil, err
+	}
+	if parentID == "" || parentID == "root" {
+		parentID = st.RootID
+	}
+	st.Seq++
+	id := fmt.Sprintf("gdoc_%04d", st.Seq)
+	webURL := "https://docs.google.com/document/d/" + id
+	switch nativeMime {
+	case MimeGoogleSheet:
+		webURL = "https://docs.google.com/spreadsheets/d/" + id
+	case MimeGoogleSlides:
+		webURL = "https://docs.google.com/presentation/d/" + id
+	}
+	if mod.IsZero() {
+		mod = time.Now().UTC()
+	}
+	meta := &File{
+		ID:           id,
+		Name:         name,
+		MimeType:     nativeMime,
+		ModifiedTime: mod.UTC(),
+		Parents:      []string{parentID},
+		WebViewLink:  webURL,
+		Shared:       shared,
+		OwnedByMe:    true,
+	}
+	st.Files[id] = meta
+	if st.Exports[id] == nil {
+		st.Exports[id] = make(map[string]string)
+	}
+	st.Exports[id][exportMime] = content
+	st.Changes = append(st.Changes, Change{FileID: id, File: cloneFile(meta)})
 	if err := m.saveLocked(st); err != nil {
 		return nil, err
 	}

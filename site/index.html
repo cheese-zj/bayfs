@@ -3,28 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>agentdrive: Safe Google Drive MCP Server, CLI, and TUI</title>
-  <meta name="description" content="Open-source Google Drive MCP server with local SQLite search, folder isolation, 1-click rollback, desktop mounts, and a built-in terminal UI for macOS and Linux.">
+  <title>bayfs: Turn Google Drive into a Local-First NAS for Any Machine &amp; AI Agents</title>
+  <meta name="description" content="Open-source local-first filesystem for Google Drive. Mount 2–30 TB of pooled storage natively on macOS and Linux, with instant SQLite search, isolated sandboxes, 18 MCP tools, and 1-click undo.">
   <meta name="theme-color" content="#050505">
-  <link rel="canonical" href="https://cheese-zj.github.io/agentdrive/">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23050505'/%3E%3Crect x='2' y='2' width='28' height='28' rx='4' fill='none' stroke='%23333333' stroke-width='1.5'/%3E%3Cpath d='M9 22L16 9l7 13H9z' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='18' r='1.75' fill='%2352a8ff'/%3E%3C/svg%3E">
+  <link rel="canonical" href="https://bayfs.app/">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23050505'/%3E%3Crect x='2' y='2' width='28' height='28' rx='4' fill='none' stroke='%23333333' stroke-width='1.5'/%3E%3Crect x='8' y='9' width='16' height='4' rx='1' fill='none' stroke='%23ffffff' stroke-width='1.6'/%3E%3Crect x='8' y='15' width='16' height='4' rx='1' fill='none' stroke='%23ffffff' stroke-width='1.6'/%3E%3Ccircle cx='11.5' cy='23' r='1.75' fill='%2352a8ff'/%3E%3Cline x1='15.5' y1='23' x2='24' y2='23' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
 
   <!-- OpenGraph -->
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="agentdrive">
-  <meta property="og:url" content="https://cheese-zj.github.io/agentdrive/">
-  <meta property="og:title" content="agentdrive: Safe Google Drive MCP Server, CLI, and TUI">
-  <meta property="og:description" content="Connect your 2–30 TB Google Drive to Claude Code, Cursor, or Codex with local SQLite search, folder isolation, and 1-click undo.">
-  <meta property="og:image" content="https://cheese-zj.github.io/agentdrive/assets/og-card.png">
+  <meta property="og:site_name" content="bayfs">
+  <meta property="og:url" content="https://bayfs.app/">
+  <meta property="og:title" content="bayfs: Turn Google Drive into a Local-First NAS">
+  <meta property="og:description" content="Mount 2–30 TB of Google Drive on any Mac or Linux machine, and give Claude Code, Cursor, or Codex fast local search, folder isolation, and 1-click undo.">
+  <meta property="og:image" content="https://bayfs.app/assets/og-card.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="agentdrive terminal interface showing pooled 9 TB Google Drive overview and storage treemap">
+  <meta property="og:image:alt" content="bayfs terminal interface showing pooled 9 TB Google Drive overview and storage treemap">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="agentdrive: Safe Google Drive MCP Server, CLI, and TUI">
-  <meta name="twitter:description" content="Connect your 2–30 TB Google Drive to Claude Code, Cursor, or Codex with local SQLite search, folder isolation, and 1-click undo.">
-  <meta name="twitter:image" content="https://cheese-zj.github.io/agentdrive/assets/og-card.png">
+  <meta name="twitter:title" content="bayfs: Turn Google Drive into a Local-First NAS">
+  <meta name="twitter:description" content="Mount 2–30 TB of Google Drive on any Mac or Linux machine, and give Claude Code, Cursor, or Codex fast local search, folder isolation, and 1-click undo.">
+  <meta name="twitter:image" content="https://bayfs.app/assets/og-card.png">
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,11 +38,11 @@
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "agentdrive",
-    "alternateName": "agentdrive Google Drive MCP Server",
-    "description": "Open-source Google Drive MCP server with 18 tools, a local SQLite index, folder isolation, 1-click rollback, desktop mounts, and a built-in terminal UI.",
-    "url": "https://cheese-zj.github.io/agentdrive/",
-    "codeRepository": "https://github.com/cheese-zj/agentdrive",
+    "name": "bayfs",
+    "alternateName": "bayfs Local-First Google Drive NAS & MCP Server",
+    "description": "Open-source local-first filesystem, native macOS and Linux mounter, 18-tool MCP server, and terminal UI that turns 2–30 TB of Google Drive into a personal NAS for any machine and AI coding agents.",
+    "url": "https://bayfs.app/",
+    "codeRepository": "https://github.com/cheese-zj/bayfs",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "macOS, Linux",
     "programmingLanguage": ["Go", "TypeScript"],
@@ -60,22 +60,24 @@
 
   <header class="topbar" id="top">
     <div class="container topbar-inner">
-      <a href="#top" class="wordmark" aria-label="agentdrive home">
+      <a href="#top" class="wordmark" aria-label="bayfs home">
         <svg class="wordmark-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="2" y="2" width="20" height="20" rx="3" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M7.5 16.5L12 7.5L16.5 16.5H7.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
-          <circle cx="12" cy="13.75" r="1.25" fill="#52a8ff"/>
+          <rect x="6" y="6.5" width="12" height="3.2" rx="0.8" stroke="currentColor" stroke-width="1.3"/>
+          <rect x="6" y="11.4" width="12" height="3.2" rx="0.8" stroke="currentColor" stroke-width="1.3"/>
+          <circle cx="8" cy="17.4" r="1.25" fill="#52a8ff"/>
+          <line x1="11.5" y1="17.4" x2="18" y2="17.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
         </svg>
-        <span>agentdrive</span>
+        <span>bayfs</span>
       </a>
 
       <nav class="nav" aria-label="Primary">
-        <a href="#why-mcp">Compare</a>
+        <a href="#why-bayfs">Compare</a>
         <a href="#install">Quickstart</a>
         <a href="#safety">Safety</a>
       </nav>
 
-      <a class="github-link" href="https://github.com/cheese-zj/agentdrive" target="_blank" rel="noopener noreferrer">
+      <a class="github-link" href="https://github.com/cheese-zj/bayfs" target="_blank" rel="noopener noreferrer">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M12 0.5C5.37 0.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.2 11.39.6.11.82-.26.82-.58v-2.03c-3.34.73-4.04-1.61-4.04-1.61-.55-1.38-1.33-1.75-1.33-1.75-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.49 1 .11-.78.42-1.3.76-1.6-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6.01 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.22v3.29c0 .32.22.7.82.58C20.57 22.3 24 17.8 24 12.5 24 5.87 18.63 0.5 12 0.5z"/>
         </svg>
@@ -93,15 +95,15 @@
 
       <div class="container hero-inner">
         <div class="hero-copy">
-          <h1>The Google Drive MCP server the archived official one should have been.</h1>
+          <h1>Turn your 2–30 TB Google Drive into a local-first NAS.</h1>
           <p class="hero-lead">
-            Connect your 2–30 TB Google Drive to Claude Code, Cursor, or Codex. Fast local search, folder isolation, desktop mounts, and 1-click undo.
+            Mount personal and work Drives on any Mac or Linux machine. Give Claude Code, Cursor, and Codex fast local search, folder isolation, and 1-click undo.
           </p>
 
           <div class="hero-actions">
             <div class="install-bar" role="group" aria-label="Install command">
               <span class="install-prompt" aria-hidden="true">$</span>
-              <code id="hero-install-cmd">curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh</code>
+              <code id="hero-install-cmd">curl -fsSL https://bayfs.app/install.sh | sh</code>
               <button
                 type="button"
                 class="copy-btn"
@@ -115,11 +117,11 @@
             <div class="hero-subrow">
               <div class="hero-btn-row">
                 <button type="button" class="btn btn-primary" id="jump-offline-demo">
-                  Try offline demo
+                  Try 9 TB offline demo
                 </button>
                 <a
                   class="btn btn-ghost"
-                  href="https://github.com/cheese-zj/agentdrive"
+                  href="https://github.com/cheese-zj/bayfs"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -133,7 +135,7 @@
 
         <!-- Product Showcase -->
         <div class="showcase-shell" id="tui-showcase">
-          <div class="showcase-tabs" role="tablist" aria-label="agentdrive terminal views">
+          <div class="showcase-tabs" role="tablist" aria-label="bayfs terminal views">
             <button
               type="button"
               class="showcase-tab is-active"
@@ -196,7 +198,7 @@
               <div class="media-frame">
                 <img
                   src="assets/screenshot-overview.png"
-                  alt="agentdrive pooled overview showing 5.09 TB used across 3 Google Drive accounts, health grade, categories, and staleness"
+                  alt="bayfs pooled overview showing 5.09 TB used across 3 Google Drive accounts, health grade, categories, and staleness"
                   width="1440"
                   height="810"
                 >
@@ -205,7 +207,7 @@
                 </div>
               </div>
               <p class="showcase-caption">
-                Pooled health grade, storage categories, and file staleness across multiple Google Drive accounts.
+                Pool personal, studio, and work Google Drives into one health, quota, and staleness dashboard.
               </p>
             </div>
 
@@ -213,7 +215,7 @@
               <div class="media-frame">
                 <img
                   src="assets/screenshot-treemap.png"
-                  alt="agentdrive multi-level storage treemap highlighting large media folders and exact duplicates"
+                  alt="bayfs multi-level storage treemap highlighting large media folders and exact duplicates"
                   width="1440"
                   height="810"
                   loading="lazy"
@@ -231,7 +233,7 @@
               <div class="media-frame">
                 <img
                   src="assets/screenshot-dedupe.png"
-                  alt="agentdrive hygiene studio showing intra-account and cross-account duplicates with validated cleanup plan"
+                  alt="bayfs hygiene studio showing intra-account and cross-account duplicates with validated cleanup plan"
                   width="1440"
                   height="810"
                   loading="lazy"
@@ -249,7 +251,7 @@
               <div class="media-frame">
                 <img
                   src="assets/screenshot-onboarding.png"
-                  alt="agentdrive guided Google OAuth setup wizard scanning Downloads"
+                  alt="bayfs guided Google OAuth setup wizard scanning Downloads"
                   width="1440"
                   height="810"
                   loading="lazy"
@@ -281,7 +283,7 @@
                 </div>
               </div>
               <p class="showcase-caption">
-                21-second walkthrough: pooled overview, storage treemap, cleanup with undo, search, and setup.
+                21-second walkthrough: pooled 9 TB overview, storage treemap, cleanup with undo, search, and setup.
               </p>
             </div>
           </div>
@@ -290,61 +292,61 @@
     </section>
 
     <!-- Comparison -->
-    <section class="section" id="why-mcp">
+    <section class="section" id="why-bayfs">
       <div class="container">
         <div class="section-head">
-          <h2>Why not the official Google Drive MCP?</h2>
+          <h2>Why bayfs?</h2>
           <p class="section-desc">
-            The reference server is archived and read-only. Google's hosted preview targets enterprise Workspace, and raw mounts trigger slow scans and risky deletes.
+            Skip buying extra NAS hardware, avoid slow network scans on raw cloud mounts, and replace the archived read-only Google Drive MCP.
           </p>
         </div>
 
-        <div class="matrix-wrap" tabindex="0" role="region" aria-label="Google Drive MCP comparison">
+        <div class="matrix-wrap" tabindex="0" role="region" aria-label="Storage and MCP comparison">
           <table class="matrix">
             <thead>
               <tr>
                 <th scope="col" class="col-feature"></th>
-                <th scope="col" class="col-highlight">agentdrive</th>
-                <th scope="col">Archived MCP</th>
-                <th scope="col">Google Preview</th>
+                <th scope="col" class="col-highlight">bayfs</th>
+                <th scope="col">Home NAS</th>
                 <th scope="col">rclone / Desktop</th>
+                <th scope="col">Archived MCP</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th scope="row">Status</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Active (MIT)</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Archived</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Workspace preview</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Active, no MCP</td>
+                <th scope="row">Storage</th>
+                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Your 2–30 TB Drives</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>$500+ box &amp; disks</td>
+                <td><span class="cell-mark mark-good" aria-hidden="true">✓</span>Existing Drive</td>
+                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Single account</td>
               </tr>
               <tr>
-                <th scope="row">MCP tools</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>18 read &amp; write tools</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Read-only</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>8 remote tools</td>
+                <th scope="row">Machine mounts</th>
+                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>macOS Finder + Linux</td>
+                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>LAN / VPN setup</td>
+                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Slow network scans</td>
                 <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>None</td>
               </tr>
               <tr>
-                <th scope="row">Search</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Instant local index</td>
+                <th scope="row">AI agent tools</th>
+                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>18 MCP tools + CLI</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>None</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>None</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Archived, read-only</td>
+              </tr>
+              <tr>
+                <th scope="row">Search &amp; audit</th>
+                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Instant SQLite index</td>
+                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Live traversal</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Download storms</td>
                 <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Live API per call</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Live API per call</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Slow network scans</td>
               </tr>
               <tr>
                 <th scope="row">Safety &amp; undo</th>
                 <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Sandbox + 1-click undo</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Read-only</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Direct writes</td>
                 <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Direct deletes</td>
-              </tr>
-              <tr>
-                <th scope="row">Accounts &amp; UI</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Multi-account, TUI &amp; mount</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Single account</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Single account</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Mount only</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Direct deletes</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Read-only</td>
               </tr>
             </tbody>
           </table>
@@ -356,21 +358,32 @@
     <section class="section" id="install">
       <div class="container">
         <div class="section-head">
-          <h2>Connect in a minute</h2>
+          <h2>Mount or connect in a minute</h2>
           <p class="section-desc">
-            Install once on macOS or Linux, then register <code>agentdrive mcp</code> in your coding agent.
+            Install once on any Mac, Linux desktop, or remote server, then mount your Drives or register <code>bayfs mcp</code> in your coding agent.
           </p>
         </div>
 
         <div class="config-box">
           <div class="config-bar">
-            <div class="config-tabs" role="tablist" aria-label="MCP client setup">
+            <div class="config-tabs" role="tablist" aria-label="Setup options">
               <button
                 type="button"
                 class="config-tab is-active"
                 role="tab"
-                id="cfg-tab-claude"
+                id="cfg-tab-mount"
                 aria-selected="true"
+                aria-controls="cfg-panel-mount"
+                data-config="mount"
+              >
+                Mount as NAS
+              </button>
+              <button
+                type="button"
+                class="config-tab"
+                role="tab"
+                id="cfg-tab-claude"
+                aria-selected="false"
                 aria-controls="cfg-panel-claude"
                 data-config="claude"
               >
@@ -385,18 +398,7 @@
                 aria-controls="cfg-panel-cursor"
                 data-config="cursor"
               >
-                Cursor / Desktop
-              </button>
-              <button
-                type="button"
-                class="config-tab"
-                role="tab"
-                id="cfg-tab-codex"
-                aria-selected="false"
-                aria-controls="cfg-panel-codex"
-                data-config="codex"
-              >
-                Codex
+                Cursor / Codex
               </button>
               <button
                 type="button"
@@ -407,7 +409,7 @@
                 aria-controls="cfg-panel-demo"
                 data-config="demo"
               >
-                Offline Demo
+                9 TB Offline Demo
               </button>
             </div>
 
@@ -415,58 +417,61 @@
               type="button"
               class="copy-btn config-copy-btn"
               id="config-copy-btn"
-              data-copy-target="code-claude"
+              data-copy-target="code-mount"
             >
               <span class="copy-label">Copy</span>
             </button>
           </div>
 
           <div class="config-panels">
-            <div class="config-panel is-active" role="tabpanel" id="cfg-panel-claude" aria-labelledby="cfg-tab-claude">
-              <pre><code id="code-claude">curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
-claude mcp add agentdrive -- agentdrive mcp
-agentdrive tui --setup</code></pre>
+            <div class="config-panel is-active" role="tabpanel" id="cfg-panel-mount" aria-labelledby="cfg-tab-mount">
+              <pre><code id="code-mount">curl -fsSL https://bayfs.app/install.sh | sh
+bayfs tui --setup
+bayfs mount --all --native          # macOS Finder Locations
+# bayfs mount --all                 # Linux / macOS WebDAV mount</code></pre>
               <p class="config-note">
-                Installs the CLI, MCP server, and terminal UI, then launches the guided Google sign-in wizard.
+                Mounts all connected Google Drives read-only by default with local caching and automatic Docs export.
+              </p>
+            </div>
+
+            <div class="config-panel" role="tabpanel" id="cfg-panel-claude" aria-labelledby="cfg-tab-claude" hidden>
+              <pre><code id="code-claude">curl -fsSL https://bayfs.app/install.sh | sh
+claude mcp add bayfs -- bayfs mcp
+bayfs tui --setup</code></pre>
+              <p class="config-note">
+                Exposes all 18 stdio MCP tools to Claude Code over the same local SQLite index.
               </p>
             </div>
 
             <div class="config-panel" role="tabpanel" id="cfg-panel-cursor" aria-labelledby="cfg-tab-cursor" hidden>
-              <pre><code id="code-cursor">{
+              <pre><code id="code-cursor">// ~/.cursor/mcp.json or claude_desktop_config.json
+{
   "mcpServers": {
-    "agentdrive": {
-      "command": "agentdrive",
-      "args": ["mcp"]
-    }
+    "bayfs": { "command": "bayfs", "args": ["mcp"] }
   }
-}</code></pre>
-              <p class="config-note">
-                Add to <code>~/.cursor/mcp.json</code> or <code>claude_desktop_config.json</code>.
-              </p>
-            </div>
+}
 
-            <div class="config-panel" role="tabpanel" id="cfg-panel-codex" aria-labelledby="cfg-tab-codex" hidden>
-              <pre><code id="code-codex">[mcp_servers.agentdrive]
-command = "agentdrive"
+# ~/.codex/config.toml
+[mcp_servers.bayfs]
+command = "bayfs"
 args = ["mcp"]</code></pre>
               <p class="config-note">
-                Add to <code>~/.codex/config.toml</code>. Works over stdio with no background daemon.
+                Runs over stdio with no background daemon required.
               </p>
             </div>
 
             <div class="config-panel" role="tabpanel" id="cfg-panel-demo" aria-labelledby="cfg-tab-demo" hidden>
-              <pre><code id="code-demo">D=/tmp/agentdrive-demo &amp;&amp; agentdrive demo seed "$D" --scenario hard
-export AGENTDRIVE_CONFIG_DIR="$D/config" AGENTDRIVE_DATA_DIR="$D/data" AGENTDRIVE_MOCK_DIR="$D/mock"
-agentdrive tui</code></pre>
+              <pre><code id="code-demo">curl -fsSL https://bayfs.app/install.sh | sh
+bayfs tui</code></pre>
               <p class="config-note">
-                Seeds a local multi-account sandbox with zero OAuth or network calls.
+                Press <code>d</code> on the Welcome screen to load the built-in 9 TB 3-account showcase with zero OAuth or network calls.
               </p>
             </div>
           </div>
         </div>
 
         <p class="install-alt">
-          Prefer Go? <code>go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest</code>
+          Prefer Go? <code>go install github.com/cheese-zj/bayfs/cmd/bayfs@latest</code>
         </p>
       </div>
     </section>
@@ -475,38 +480,38 @@ agentdrive tui</code></pre>
     <section class="section" id="safety">
       <div class="container">
         <div class="section-head">
-          <h2>Safe by default</h2>
+          <h2>Built for humans and autonomous agents</h2>
           <p class="section-desc">
-            Built so autonomous agents cannot wipe personal files, stall on search storms, or leave broken edits behind.
+            Browse your pooled Drives in Finder or Linux while coding agents search, sync workspaces, and clean up safely without risking personal files.
           </p>
         </div>
 
         <div class="invariants-grid">
           <article class="invariant-card">
-            <h3>Isolated folder sandbox</h3>
+            <h3>Mount on any Mac or Linux box</h3>
             <p>
-              New accounts only see an app-created <code>AgentDrive/</code> folder. Existing personal files stay untouched unless you opt in.
+              Register Drives natively in macOS Finder or mount over local WebDAV on Linux laptops and remote servers, read-only by default.
             </p>
           </article>
 
           <article class="invariant-card">
-            <h3>Trash-only &amp; 1-click undo</h3>
+            <h3>Isolated BayFS/ sandbox</h3>
             <p>
-              Deletes always move files to Google Drive Trash. Bulk cleanups preview with dry-run first and write a rollback journal.
+              New accounts only see an app-created <code>BayFS/</code> folder. Existing personal files stay untouched unless you explicitly opt in.
             </p>
           </article>
 
           <article class="invariant-card">
             <h3>Instant local search</h3>
             <p>
-              Directory trees and audits query a local SQLite index in milliseconds, avoiding slow recursive scans over cloud files.
+              Directory trees, storage treemaps, and audits query a local SQLite index in milliseconds, preventing slow recursive download storms.
             </p>
           </article>
 
           <article class="invariant-card">
-            <h3>Desktop mounts included</h3>
+            <h3>Trash-only &amp; 1-click undo</h3>
             <p>
-              Browse Drives in macOS Finder or Linux file managers read-only by default, with local caching and automatic Docs export.
+              Deletes always move files to Google Drive Trash. Bulk cleanups preview with dry-run first and write an atomic rollback journal.
             </p>
           </article>
         </div>
@@ -553,14 +558,14 @@ agentdrive tui</code></pre>
   <footer class="footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <span class="wordmark">agentdrive</span>
+        <span class="wordmark">bayfs</span>
         <p>macOS &amp; Linux · MIT licence</p>
       </div>
       <nav class="footer-links" aria-label="Project links">
-        <a href="https://github.com/cheese-zj/agentdrive" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/cheese-zj/bayfs" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="install.sh">install.sh</a>
-        <a href="https://github.com/cheese-zj/agentdrive/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Architecture</a>
-        <a href="https://github.com/cheese-zj/agentdrive/blob/main/skills/agentdrive/SKILL.md" target="_blank" rel="noopener noreferrer">Agent Skill</a>
+        <a href="https://github.com/cheese-zj/bayfs/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Architecture</a>
+        <a href="https://github.com/cheese-zj/bayfs/blob/main/skills/bayfs/SKILL.md" target="_blank" rel="noopener noreferrer">Agent Skill</a>
       </nav>
     </div>
   </footer>

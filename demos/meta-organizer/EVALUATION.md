@@ -1,11 +1,11 @@
 # Fresh-Context Multi-Agent Evaluation (Meta-Prompting Loop)
 
-To validate `agentdrive` as a genuinely agent-native tool, we ran a two-round clean-room evaluation using isolated subagents with zero prior conversation context and zero Go source inspection.
+To validate `bayfs` as a genuinely agent-native tool, we ran a two-round clean-room evaluation using isolated subagents with zero prior conversation context and zero Go source inspection.
 
 ## Experiment Design
 
-- **Round 1 (Baseline):** Fresh subagent given only `bin/agentdrive`, `--help`, and the initial 40-line `skills/agentdrive/SKILL.md` on `demo seed --scenario messy` (18 items in `personal`, 3 items in `work`).
-- **Intervention:** Fixed every empirical UX bug and footgun surfaced by Round 1 (`DisallowUnknownFields` strict plan parsing, `agentdrive plan schema`, full MCP plan `inputSchema`, rollback-safe `trash_empty_folder`, accurate `plan rollback --dry-run` simulation, instant SQLite `agentdrive tree` + `drive_tree`, single-printed errors, non-null JSON slices) and introduced the 4-stage meta-prompting skill (`skills/agentdrive-organizer/SKILL.md`: Scout -> Taxonomist -> Adversarial Verifier -> Reversible Executor).
+- **Round 1 (Baseline):** Fresh subagent given only `bin/bayfs`, `--help`, and the initial 40-line `skills/bayfs/SKILL.md` on `demo seed --scenario messy` (18 items in `personal`, 3 items in `work`).
+- **Intervention:** Fixed every empirical UX bug and footgun surfaced by Round 1 (`DisallowUnknownFields` strict plan parsing, `bayfs plan schema`, full MCP plan `inputSchema`, rollback-safe `trash_empty_folder`, accurate `plan rollback --dry-run` simulation, instant SQLite `bayfs tree` + `drive_tree`, single-printed errors, non-null JSON slices) and introduced the 4-stage meta-prompting skill (`skills/bayfs-organizer/SKILL.md`: Scout -> Taxonomist -> Adversarial Verifier -> Reversible Executor).
 - **Round 2 (Clean-Room Verification):** Brand-new fresh subagent given only the upgraded binary and both skills on a harder sandbox (`demo seed --scenario hard`: 23 items including a 420 MB duplicate `.mov`, nested duplicate receipts, colliding `budget.csv`, untitled Google Docs/Sheets, and 4 legacy/emptied folders).
 
 ## Quantitative Results

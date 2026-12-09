@@ -1,89 +1,122 @@
-# agentdrive
+# bayfs
 
 [![Go](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-111111?style=flat-square)](LICENSE)
-[![MCP: 18 tools](https://img.shields.io/badge/MCP-18%20tools-2563EB?style=flat-square)](docs/MCP_COMPARISON.md#complete-agentdrive-mcp-tool-surface-18-tools-over-stdio)
-[![Website](https://img.shields.io/badge/Website-agentdrive-111111?style=flat-square)](https://cheese-zj.github.io/agentdrive/)
+[![MCP: 18 tools](https://img.shields.io/badge/MCP-18%20tools-2563EB?style=flat-square)](docs/MCP_COMPARISON.md#complete-bayfs-mcp-tool-surface-18-tools-over-stdio)
+[![Website](https://img.shields.io/badge/Website-bayfs.app-111111?style=flat-square)](https://bayfs.app/)
 
-A local-first replacement for the archived official `@modelcontextprotocol/server-gdrive`, shipping an 18-tool Google Drive MCP server, JSON CLI, standalone native 4-tab analytical & onboarding terminal UI (zero Node.js required), and zero-kext macOS and Linux mounts. Put bundled 2 TB–30 TB Google Drive storage (Google AI / Gemini / Google One plans) to work with Claude Code, Codex, Cursor, Antigravity, and Gemini CLI without search storms, kernel extensions, or risking personal files.
+**Turn your 2–30 TB Google Drive into a local-first NAS for any Mac or Linux machine — and your AI coding agents.**
+
+`bayfs` pools personal, Gemini / Google One, and work Google Drive accounts into one cached, mountable filesystem with a local SQLite metadata index, a standalone 4-tab terminal UI (storage treemap, pooled health analytics, 1-click rollback), and an 18-tool stdio MCP server for Claude Code, Cursor, Codex, Antigravity, and Gemini CLI.
 
 <p align="center">
-  <img src="assets/tui-showcase.gif" alt="agentdrive standalone 4-tab terminal UI: pooled Overview health and staleness analytics, uncapped DaisyDisk storage treemap, 6-category Hygiene and Plans studio with 1-click rollback, guided Setup and Health with live OAuth Downloads radar, and Ctrl+F filter / Ctrl+K palette" width="900">
+  <img src="assets/tui-showcase.gif" alt="bayfs 4-tab terminal UI: pooled 9 TB Overview health and staleness analytics, multi-level DaisyDisk storage treemap, Hygiene and Plans studio with 1-click rollback, guided OAuth setup radar, and instant Ctrl+F search" width="900">
 </p>
 
 <p align="center">
 
-[Interactive showcase site](https://cheese-zj.github.io/agentdrive/) · [Full comparison vs Official MCP](docs/MCP_COMPARISON.md) · [Promo video (MP4)](assets/showcase.mp4)
+[bayfs.app](https://bayfs.app/) · [Comparison vs NAS, rclone & Official MCP](docs/MCP_COMPARISON.md) · [Promo video (MP4)](assets/showcase.mp4) · [15s Launch Cut (MP4)](assets/bayfs-launch-15s.mp4)
 
 </p>
 
-## Why Not the Official Google Drive MCP (or `rclone`)?
+## Why bayfs?
 
-| Dimension | `agentdrive` | `@modelcontextprotocol/server-gdrive` | Google Preview Remote MCP (`drivemcp.googleapis.com`) | `rclone` / Drive for desktop |
+Many developers already pay for 2 TB to 30 TB of Google Drive bundled with Google AI / Gemini or Google One plans, yet have no good way to use that storage across their laptops, Linux servers, and coding agents:
+
+- **Dedicated home NAS (Synology / TrueNAS):** Requires $500+ in hardware, disks, and VPN/LAN setup, and still exposes no MCP tools or rollback safety for AI agents.
+- **Raw mounts (`rclone mount`, Google Drive for desktop):** Coding agents instinctively run recursive `find` and `rg`, triggering slow cloud download storms and API rate limits. A live read-write mount also lets `rm -rf` hit cloud files directly with no diff or undo.
+- **Archived `@modelcontextprotocol/server-gdrive`:** Deprecated and read-only, single account, live API call on every request, no desktop mounts.
+
+| Dimension | `bayfs` | Home NAS | `rclone` / Drive Desktop | Archived Drive MCP |
 |---|---|---|---|---|
-| **Status** | Active (MIT licence) | Archived and deprecated on npm | Google Workspace Developer Preview | Active (MIT / proprietary) |
-| **MCP tools** | 18 stdio tools + 2 Agent Skills | Read-only (1 search tool + resource read) | 8 core file tools + preview collaboration tools | 0 (POSIX syscalls only) |
-| **Local SQLite index** | Yes (Changes API incremental sync, zero CGo) | No (live API call per request) | No (live API call per request) | No (recursive `find`/`rg` triggers download storms) |
-| **Default isolation (`drive.file`)** | Isolated `AgentDrive/` folder + local `ro`/`rw` gate | Read-only (`drive.readonly`) | Granted OAuth scope + host elicitation | Live Drive access; `rm -rf` hits cloud directly |
-| **Rollback safety** | Strict `plan.json` dry-run, atomic rollback journal, trash-only deletes | None | None | Manual `mv`/`rm` loops, no atomic undo |
-| **Multi-account 2–30 TB pooling** | Named profiles (`personal`, `gemini-2tb`, `work`) under one OAuth client + pooled `audit --all` analytics | Single account | Single account per config | Separate mount per account or remote |
-| **Git-like workspace (`pull`/`diff`/`push`)** | Yes (`--max-size` guard, offline diff, MD5 conflict check) | No | Single-file download / create | Direct POSIX I/O, no diff or conflict guard |
-| **Desktop mounts** | macOS File Provider (`--native`, zero Apple Developer licence) + macOS/Linux WebDAV (`mount status`, read-only default) | None | None | FUSE / VFS / CloudStorage mount |
-| **Terminal UI & onboarding** | Standalone native 4-tab analytical & onboarding TUI (zero Node.js): pooled health overview, uncapped treemap, hygiene/rollback studio, live `~/Downloads` OAuth radar | None | None | None |
+| **Storage** | Pool your existing 2–30 TB Google Drives | $500+ box, hard drives & power | Existing Drive | Single account |
+| **Any-machine mount** | Native macOS Finder (`--native`) + macOS/Linux WebDAV | SMB / NFS over LAN or VPN | Slow network scans | None |
+| **AI agent tools** | 18 stdio MCP tools + JSON CLI + 2 Agent Skills | None | None | Read-only (archived) |
+| **Search & audit** | Local SQLite Changes API index (zero download storms) | Live network traversal | Recursive scans pull blobs | Live API per call |
+| **Safety & undo** | Isolated `BayFS/` sandbox, Git-like workspaces, 1-click rollback | Direct deletes | Direct deletes | Read-only |
+| **Terminal UI** | Standalone native 4-tab TUI (pooled overview, DaisyDisk treemap, hygiene/undo, setup) | Web UI | None | None |
 
 See [docs/MCP_COMPARISON.md](docs/MCP_COMPARISON.md) for the full technical comparison, migration notes, and all 18 MCP tool definitions.
 
-## Quick Start: Wire Into Your AI Agent
+## Quick Start
 
-### 1. Install
+### 1. Install (macOS & Linux, Zero Go or Node.js Required)
 
 ```bash
-# Recommended: install prebuilt native binaries for BOTH agentdrive (CLI, 18-tool MCP, mount)
-# and agentdrive-tui (~4.6 MB standalone native TUI, zero Node.js required, ~97 ms startup)
-# Supports macOS & Linux (arm64 & amd64) with zero Apple Developer licence needed
-curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
+# Recommended: installs prebuilt native binaries for bayfs (CLI, mount, 18-tool MCP) and bayfs-tui
+curl -fsSL https://bayfs.app/install.sh | sh
 
-# Or install the standalone Go CLI & MCP server only (use curl | sh above for bundled agentdrive-tui)
-go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest
+# Or install the Go CLI & MCP server only
+go install github.com/cheese-zj/bayfs/cmd/bayfs@latest
 
-# Or build & install both binaries from source (Go 1.26+; Node.js 24+ only needed for TUI builds)
-git clone https://github.com/cheese-zj/agentdrive.git
-cd agentdrive
+# Or build both binaries from source (Go 1.26+; Node.js 24+ only for building the TUI)
+git clone https://github.com/cheese-zj/bayfs.git
+cd bayfs
 npm --prefix tui install
-make build-all   # or `make install` to install bin/agentdrive and bin/agentdrive-tui onto PATH
+make build-all   # or `make install`
 ```
 
-### 2. Connect Google Drive (~2-Minute One-Time Private OAuth)
+### 2. Try the Built-In 9 TB Offline Demo in 10 Seconds (Zero OAuth)
 
-Use one private Google Cloud Desktop App OAuth client across all of your Google accounts (no third-party token broker, no CASA audit, no shared rate limits):
+Explore the pooled 9 TB 3-account NAS overview, multi-level DaisyDisk treemap, duplicate cleanup, and 1-click rollback locally before connecting a real Google account:
 
 ```bash
-# Option A: Guided in-TUI setup wizard with live ~/Downloads JSON radar
-agentdrive tui --setup
-
-# Option B: Guided CLI setup + account logins + live readiness diagnostics
-agentdrive auth setup
-agentdrive auth login personal                   # isolated AgentDrive/ folder (drive.file)
-agentdrive auth login gemini-2tb                 # connect additional 2–30 TB accounts
-agentdrive auth login work --mode readonly       # optional read-only access to an existing Drive
-agentdrive auth doctor --verify                  # verify tokens, PATH, and mount readiness
+bayfs tui
+# Press 'd' on the Welcome screen to load the built-in 9 TB showcase sandbox!
 ```
 
-### 3. Add `agentdrive` to Your Coding Agent
+Or seed it from the CLI:
+
+```bash
+D=/tmp/bayfs-demo && bayfs demo seed "$D"
+export BAYFS_CONFIG_DIR="$D/config" BAYFS_DATA_DIR="$D/data" BAYFS_MOCK_DIR="$D/mock"
+bayfs audit --all
+bayfs tui
+```
+
+### 3. Connect Your Google Drives (~2-Minute One-Time Private OAuth)
+
+One private Google Cloud Desktop App OAuth client authenticates all of your personal, studio, and work accounts with no third-party token broker, no CASA audit, and no shared rate limits:
+
+```bash
+# Guided terminal wizard with live ~/Downloads OAuth JSON radar
+bayfs tui --setup
+
+# Or via CLI
+bayfs auth setup
+bayfs auth login personal                   # isolated BayFS/ folder (drive.file)
+bayfs auth login studio-5tb                 # pool additional 2–30 TB accounts
+bayfs auth login work --mode readonly       # optional read-only access to an existing Drive
+bayfs auth doctor --verify                  # verify tokens, PATH, and mount readiness
+```
+
+### 4. Mount on Any Mac or Linux Machine
+
+```bash
+# macOS: native Finder Locations mount (~/Library/CloudStorage, zero kernel extensions, zero Apple Developer licence)
+bayfs mount --all --native
+
+# Linux & macOS: kext-free loopback WebDAV mount with local cache and automatic Docs export
+bayfs mount --all --mount-point ~/Drives/bayfs
+```
+
+Mounts are **read-only by default** (pass `--read-write` explicitly when needed; deletes always move to Google Drive Trash).
+
+### 5. Wire Into Your AI Coding Agent
 
 **Claude Code:**
 
 ```bash
-claude mcp add agentdrive -- agentdrive mcp
+claude mcp add bayfs -- bayfs mcp
 ```
 
-**Cursor / Claude Desktop (MCP JSON config):**
+**Cursor / Claude Desktop (`~/.cursor/mcp.json` or `claude_desktop_config.json`):**
 
 ```json
 {
   "mcpServers": {
-    "agentdrive": {
-      "command": "agentdrive",
+    "bayfs": {
+      "command": "bayfs",
       "args": ["mcp"]
     }
   }
@@ -93,54 +126,20 @@ claude mcp add agentdrive -- agentdrive mcp
 **Codex CLI (`~/.codex/config.toml`):**
 
 ```toml
-[mcp_servers.agentdrive]
-command = "agentdrive"
+[mcp_servers.bayfs]
+command = "bayfs"
 args = ["mcp"]
 ```
 
-**Companion Agent Skills (`skills/`) & MCP Readiness:**
+**Companion Agent Skills (`skills/`):**
 
 ```bash
-npx skills add cheese-zj/agentdrive
+npx skills add cheese-zj/bayfs
 ```
 
-This installs both [skills/agentdrive/SKILL.md](skills/agentdrive/SKILL.md) (index-first search, bounded reads, Git-like workspaces) and [skills/agentdrive-organizer/SKILL.md](skills/agentdrive-organizer/SKILL.md) (4-stage `Scout -> Taxonomist -> Verifier -> Executor` Drive reorganisation protocol). Tab 4 (`4 Setup & Health`) in `agentdrive tui` also runs a live stdio MCP probe (verifying all 18 tools), checks `PATH`, and prints copyable snippets for Claude Code, Cursor / Claude Desktop, Codex CLI, Gemini CLI, and Antigravity.
+Installs [skills/bayfs/SKILL.md](skills/bayfs/SKILL.md) (index-first search, bounded reads, Git-like workspaces) and [skills/bayfs-organizer/SKILL.md](skills/bayfs-organizer/SKILL.md) (4-stage bulk Drive reorganisation with dry-run and rollback).
 
-## Try the Offline Demo in 10 Seconds (Zero OAuth)
-
-Test the SQLite index, pooled multi-account audit, declarative organiser, and standalone native TUI locally before connecting a real Google account:
-
-```bash
-agentdrive demo seed /tmp/agentdrive-demo --scenario hard
-
-export AGENTDRIVE_CONFIG_DIR="/tmp/agentdrive-demo/config"
-export AGENTDRIVE_DATA_DIR="/tmp/agentdrive-demo/data"
-export AGENTDRIVE_MOCK_DIR="/tmp/agentdrive-demo/mock"
-
-agentdrive accounts
-agentdrive audit --all
-agentdrive audit personal:/
-agentdrive tree personal:/ --limit 0
-agentdrive tui
-```
-
-You can also run `agentdrive tui` directly and press `d` on the Welcome screen to seed and open the offline `hard` sandbox with zero shell setup.
-
-## What Ships in Two Native Binaries (`agentdrive` + `agentdrive-tui`)
-
-- **18-Tool Stdio MCP Server (`agentdrive mcp`):** JSON-RPC 2.0 (`protocolVersion: "2024-11-05"`) with per-account `ro`/`rw` write guards and structured JSON output:
-  - *Account & Index:* `drive_accounts`, `drive_sync`, `drive_ls`, `drive_tree`, `drive_stat`
-  - *Search & Read:* `drive_search` (server-side full-text or offline SQLite `--local`), `drive_read` (bounded byte reads + automatic Docs/Sheets/Slides export)
-  - *Direct Writes (`rw` gate, trash-only):* `drive_mkdir`, `drive_upload`, `drive_trash`
-  - *Git-Like Workspace:* `drive_workspace_pull`, `drive_workspace_status`, `drive_workspace_diff`, `drive_workspace_push`
-  - *Audit & Reorganise:* `drive_audit`, `drive_plan_validate`, `drive_plan_apply`, `drive_plan_rollback`
-- **Isolated by Default (`drive.file`):** Default `agent-disk` mode confines agents to an app-created `AgentDrive/` folder so personal files remain invisible. Opt-in `readonly` (`drive.readonly`) and `full` (`drive`) modes reuse the exact same OAuth client.
-- **Local SQLite Metadata Index & Pooled Analytics (Zero CGo):** Uses pure-Go `modernc.org/sqlite` (WAL mode) kept current via Google Drive's incremental Changes API. `tree --limit 0` (uncapped `parent_id`-tagged trees), `ls`, `stat`, `audit [target]`, pooled `audit --all`, and offline filename search run locally in milliseconds with zero blob downloads. Audits compute a composite **Drive Health & Agent-Readiness Score (`0–100`, grade `A`–`F`)**, quota/trash breakdown, `age_buckets`, `stale_largest`, `shared_largest`, sharing/ownership counts, and cross-account MD5 duplicates.
-- **Refocused 4-Tab Analytical & Onboarding Terminal UI (`agentdrive tui` / `agentdrive-tui`):** Compiled into a standalone ~4.6 MB native executable using Vercel Labs `scriptc` (100% static coverage, ~97 ms startup, zero Node.js required at runtime). Because `agentdrive mount` already mounts Google Drive onto macOS Finder and Linux filesystems, the TUI focuses on onboarding, health diagnostics, and instant cross-account analytics instead of duplicating a file manager. Includes a global **`Ctrl+F` Analytical Filter** modal (debounced async local/remote search plus category, size, shared, and clutter filter pills), a fuzzy **`Ctrl+K` Command Palette**, and an opt-in `--agent` flag (off by default for safety) across four tabs:
-  1. **`1 Overview`:** Pooled multi-account storage (`All Accounts` plus per-account switcher `a`), Drive vs Trash vs Gmail/Photos quota breakdown, composite Drive Health & Agent-Readiness Score (`A`–`F`), storage-by-category chart, file age/staleness histogram (`<30d` to `>2y`), sharing/ownership exposure, and top largest/stale/shared highlights.
-  2. **`2 Treemap`:** Uncapped (`--limit 0`, `parent_id`-keyed) DaisyDisk-style visual storage map with `Bytes` vs `Item Count` toggle (`m` reveals 0-byte Google Docs/Sheets/Slides), hover inspector, Reveal in Mounted Folder (`f`), Open in Drive Web (`O`), and on-demand preview (`v`).
-  3. **`3 Hygiene & Plans`:** Audit triage across 6 categories (**Exact Duplicates** showing both *Victim* and *Keeper* paths plus **Cross-Account Duplicates**, **Clutter**, **Name Collisions**, **Root Loose Files**, **Empty Folders**, **Stale >1y**), 1-click plan compiler (`g`), full validation errors/warnings, dry-run/apply, and an interactive **Rollback Journal Picker**.
-  4. **`4 Setup & Health`:** 4-stage guided OAuth onboarding studio (live `~/Downloads` candidate radar & selector, `--no-browser` / `--root-folder` options, Testing vs Published clarity), live `auth doctor` diagnostics (`--verify` live token refresh check), **Account Manager** (`set-default`, `ro`/`rw` toggle, remove with SQLite index purge), **OS Mount Setup & External Status** (`mount status` detecting external WebDAV & macOS File Provider domains without killing mounts on exit), and **Agents & MCP Readiness** (live stdio MCP probe showing 18 tools, `PATH` check, Agent Skills install, and snippets for Claude Code, Cursor/Claude Desktop, Codex CLI, Gemini CLI, and Antigravity).
+## Inside the 4-Tab Terminal UI
 
 | Pooled Multi-Account Overview (`1 Overview`) | Uncapped Multi-Level Treemap (`2 Treemap`) |
 |---|---|
@@ -148,78 +147,33 @@ You can also run `agentdrive tui` directly and press `d` on the Welcome screen t
 | **Hygiene, Plan Validation & Rollback Studio (`3 Hygiene & Plans`)** | **Guided Setup & Health Studio (`4 Setup & Health`)** |
 | ![Intra-account and cross-account duplicate review with validated plan and 1-click undo](assets/screenshot-dedupe.png) | ![Guided Setup Studio with live Downloads OAuth radar](assets/screenshot-onboarding.png) |
 
-- **Declarative Drive Organiser + Atomic Rollback (`audit` + `plan`):** Compiles `mkdir`, `move`, `trash_duplicate`, and `trash_empty_folder` actions into `plan.json`. Enforces strict JSON decoding (`DisallowUnknownFields`), offline validation (`plan validate`), `--dry-run` simulation, and atomic rollback journals (`plan rollback`). Complete `--json` support spans `audit --all`, `account set-default/set-access/remove` (with SQLite purge), `auth doctor`, and `mount status/native-status/native-remove`.
-- **Git-Like Local Workspaces (`workspace bind / pull / status / diff / push`):** Materialise selected remote folders locally so agents and developers can run `python`, `duckdb`, `rg`, or `ffmpeg` on real files. Enforces `--max-size` caps (250 MB default), offline unified diffs, MD5/modified-time conflict checks before push, default `.agentdriveignore` exclusions, and trash-only deletes.
-- **Zero-Kext macOS & Linux Mounts (`agentdrive mount`):** Read-only by default (pass `--read-write` explicitly; deletes stay trash-only), with zero Apple Developer licence or notarisation needed and cross-platform `agentdrive mount status [--json]` inspection:
-  - *Native macOS File Provider (`--native`):* Compiles and ad-hoc signs an embedded Swift extension locally via Xcode Command Line Tools (`swiftc`) into `~/Applications/AgentDrive.app`, registering each account under Finder Locations (`~/Library/CloudStorage`) backed by an authenticated localhost HTTP bridge.
-  - *Loopback WebDAV on macOS & Linux (`--mount-point`):* Serves all accounts over `127.0.0.1` with zero signing needed, SQLite-backed `PROPFIND`/`HEAD`, a RAM and persistent disk cache (default 2 GB), 4 MB aligned byte-range streaming with read-ahead prefetching, automatic Docs/Sheets/Slides export (`.md`/`.csv`/`.txt`), Spotlight/AppleDouble junk filtering, and a download-storm guard (`--storm-limit` / `--block-storms`). On macOS it mounts via `mount_webdav`; on Linux it detects user-space GVfs (`gio mount dav://...`) or `mount.davfs` and cleans up on `Ctrl+C`.
+## Core Capabilities
 
-## Architecture Overview
-
-```mermaid
-flowchart LR
-  subgraph Callers["AI Agents & Humans"]
-    Agents["AI Agents (Claude Code / Cursor / Codex / Antigravity / Gemini CLI)"]
-    Humans["Humans (CLI / 4-Tab Native TUI / Finder & Linux)"]
-  end
-
-  subgraph Interfaces["agentdrive Interfaces"]
-    MCP["18-Tool Stdio MCP Server (agentdrive mcp)"]
-    CLI["JSON CLI + 4-Tab Native TUI (agentdrive / agentdrive-tui)"]
-    Mount["macOS File Provider (--native) + macOS/Linux WebDAV Mount"]
-  end
-
-  subgraph Core["Local SQLite Index & Safety Gates"]
-    SQLite["Local SQLite Index (Zero CGo, WAL Mode) + Pooled Audit"]
-    Scope["drive.file Isolation + Local ro/rw Gate"]
-    Planner["Strict plan.json (DisallowUnknownFields) + Rollback Journal"]
-    Workspace["Git-Like Workspace Diff + MD5 Conflict Check"]
-    Cache["3-Tier RAM/Disk Cache + 429 Storm Guard"]
-  end
-
-  subgraph Google["Google Drive v3 (Multi-Account)"]
-    API["Changes API & Media API (personal / gemini-2tb / work)"]
-  end
-
-  Agents --> MCP
-  Agents --> CLI
-  Humans --> CLI
-  Humans --> Mount
-
-  MCP --> SQLite
-  MCP --> Scope
-  MCP --> Planner
-  MCP --> Workspace
-
-  CLI --> SQLite
-  CLI --> Scope
-  CLI --> Planner
-  CLI --> Workspace
-
-  Mount --> SQLite
-  Mount --> Scope
-  Mount --> Cache
-
-  SQLite <--> API
-  Scope --> API
-  Planner --> API
-  Workspace <--> API
-  Cache <--> API
-```
+- **Multi-Machine Desktop & Server Mounts (`bayfs mount`):**
+  - *Native macOS File Provider (`--native`):* Compiles and ad-hoc signs an embedded Swift extension locally via Xcode Command Line Tools into `~/Applications/BayFS.app` (zero Apple Developer licence needed), registering each account directly under Finder Locations.
+  - *macOS & Linux Loopback WebDAV (`--mount-point`):* Serves pooled accounts over `127.0.0.1` with a SQLite metadata cache, RAM + persistent disk cache (default 2 GB), 4 MB aligned byte-range streaming with read-ahead prefetching, automatic Docs/Sheets/Slides export (`.md`/`.csv`/`.txt`), Spotlight/AppleDouble filtering, and a download-storm guard. Detects GVfs (`gio mount`) or `mount.davfs` on Linux.
+- **18-Tool Stdio MCP Server (`bayfs mcp`):** JSON-RPC 2.0 with per-account `ro`/`rw` write guards:
+  - *Account & Index:* `drive_accounts`, `drive_sync`, `drive_ls`, `drive_tree`, `drive_stat`
+  - *Search & Read:* `drive_search` (full-text Drive API or offline SQLite `--local`), `drive_read` (bounded reads + Docs export)
+  - *Direct Writes (`rw` gate, trash-only):* `drive_mkdir`, `drive_upload`, `drive_trash`
+  - *Git-Like Workspaces:* `drive_workspace_pull`, `drive_workspace_status`, `drive_workspace_diff`, `drive_workspace_push`
+  - *Audit & Reorganise:* `drive_audit`, `drive_plan_validate`, `drive_plan_apply`, `drive_plan_rollback`
+- **Local SQLite Metadata Index & Pooled Analytics:** Pure-Go `modernc.org/sqlite` (WAL mode, zero CGo) synced via Google Drive's incremental Changes API. Computes Drive Health grades (`A`–`F`), quota/trash breakdown, file age histograms (`<30d` to `>2y`), sharing exposure, and cross-account MD5 duplicates offline in milliseconds.
+- **Isolated by Default (`drive.file`):** New accounts only see an app-created `BayFS/` folder so personal files stay invisible unless you opt into `--mode readonly` or `--mode full`.
+- **Declarative Reorganisation & 1-Click Rollback:** Compiles `mkdir`, `move`, `trash_duplicate`, and `trash_empty_folder` actions into strict JSON (`DisallowUnknownFields`), validates offline, previews with `--dry-run`, writes an atomic rollback journal, and restores every change in one command.
+- **Git-Like Local Workspaces (`workspace bind / pull / status / diff / push`):** Pull selected remote folders locally with `--max-size` caps so humans and agents can run `python`, `duckdb`, `rg`, or `ffmpeg`, review unified diffs, and push with MD5 conflict checks.
 
 ## Honest Trade-Offs
 
-- **One-time BYO OAuth setup (~2 minutes):** You create one private Google Cloud Desktop App OAuth client (guided by `agentdrive tui --setup` or `agentdrive auth setup` with live `~/Downloads` detection). Once imported, that single client authenticates every Google account you connect, with no third-party token broker, CASA audit, or shared API quota.
-- **Zero Node.js runtime for release binaries (Node 24+ only for TUI source builds):** Installing via `curl | sh` bundles `agentdrive-tui` as a standalone ~4.6 MB native binary compiled with `scriptc` (zero Node.js required at runtime). `go install` ships only the standalone Go CLI and 18-tool MCP server; Node.js 24+ is only needed if you develop or build the TUI from a cloned repository (`npm --prefix tui install && make build-tui`).
-- **Zero Apple Developer licence or notarisation needed (Native File Provider is macOS-only):** Terminal installs bypass macOS quarantine, WebDAV requires zero code signing, and `agentdrive mount --native` compiles and ad-hoc signs the embedded Swift extension locally using Xcode Command Line Tools (`swiftc`) into `~/Applications/AgentDrive.app`. On Linux, use `agentdrive mount` (GVfs `gio mount`, `mount.davfs`, or loopback WebDAV), CLI, or MCP server.
-- **Headless Linux OAuth:** When `DISPLAY` and `WAYLAND_DISPLAY` are unset (SSH/containers), `agentdrive auth login` prints the Google sign-in URL plus an `ssh -L` port-forwarding command instead of attempting to open a local browser.
-- **Metadata-only SQLite index and read-only Workspace exports:** SQLite stores paths, sizes, MD5 hashes, MIME types, and timestamps rather than full file bodies; full-text search delegates to Google Drive's server-side search API, while offline `--local` search matches filenames locally in SQLite. Native Google Docs, Sheets, and Slides export read-only to Markdown, CSV, and plain text.
+- **One-time private OAuth (~2 minutes):** You create one private Google Cloud Desktop App OAuth client (guided by `bayfs tui --setup` with automatic `~/Downloads` detection). Once imported, that single client authenticates all of your Google accounts with no third-party token broker or shared rate limits.
+- **Native File Provider is macOS-only:** Zero Apple Developer licence is needed (builds locally with Xcode Command Line Tools). On Linux desktops and headless servers, use `bayfs mount` (GVfs / `mount.davfs` / loopback WebDAV), CLI, TUI, and MCP server.
+- **Headless Linux OAuth:** When `DISPLAY` and `WAYLAND_DISPLAY` are unset (SSH/containers), `bayfs auth login` prints the sign-in URL and an `ssh -L` tunnel command instead of attempting to open a local browser.
+- **Metadata-only SQLite index and read-only Docs export:** SQLite stores metadata rather than full blobs; native Google Docs, Sheets, and Slides export read-only as Markdown, CSV, and plain text.
 
 ## Documentation & Skills
 
 - Architecture, SQLite schema, and safety invariants: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- Comparison vs Official MCP, Google Preview MCP, and `rclone`: [docs/MCP_COMPARISON.md](docs/MCP_COMPARISON.md)
-- Launch kit and copy guidelines: [docs/LAUNCH_KIT.md](docs/LAUNCH_KIT.md)
-- Core agent skill: [skills/agentdrive/SKILL.md](skills/agentdrive/SKILL.md)
-- Meta-prompting Drive organiser playbook: [skills/agentdrive-organizer/SKILL.md](skills/agentdrive-organizer/SKILL.md)
-- Meta-organiser demo walkthrough: [demos/meta-organizer/README.md](demos/meta-organizer/README.md)
+- Comparison vs Home NAS, `rclone`, and Official MCP: [docs/MCP_COMPARISON.md](docs/MCP_COMPARISON.md)
+- Launch kit (EN + ZH) and copy guidelines: [docs/LAUNCH_KIT.md](docs/LAUNCH_KIT.md)
+- Core agent skill: [skills/bayfs/SKILL.md](skills/bayfs/SKILL.md)
+- Reorganisation playbook: [skills/bayfs-organizer/SKILL.md](skills/bayfs-organizer/SKILL.md)

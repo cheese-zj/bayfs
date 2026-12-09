@@ -62,7 +62,7 @@ function wouldCreateCycle(node: SizeNode, candidateParent: SizeNode): boolean {
 }
 
 /**
- * Builds an aggregated recursive size tree from flat `agentdrive tree --limit 0 --json` entries.
+ * Builds an aggregated recursive size tree from flat `bayfs tree --limit 0 --json` entries.
  * Links parent-child relationships by Drive `id` / `parent_id` first so duplicate sibling folders
  * sharing identical paths never collide; falls back to `parentOf(path)` only if `parent_id` is absent.
  */

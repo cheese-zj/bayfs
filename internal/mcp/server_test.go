@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cheese-zj/agentdrive/internal/app"
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/organize"
-	"github.com/cheese-zj/agentdrive/internal/workspace"
+	"github.com/cheese-zj/bayfs/internal/app"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/organize"
+	"github.com/cheese-zj/bayfs/internal/workspace"
 )
 
 func TestMCPStdioEndToEnd(t *testing.T) {
@@ -32,7 +32,7 @@ func TestMCPStdioEndToEnd(t *testing.T) {
 	defer a.Close()
 
 	fbPersonal := drive.NewFakeBackend("personal@example.com", 2*1024*1024*1024*1024)
-	personalRoot, _ := fbPersonal.EnsureFolder(ctx, "root", "AgentDrive")
+	personalRoot, _ := fbPersonal.EnsureFolder(ctx, "root", "BayFS")
 	_, _ = fbPersonal.UploadNew(ctx, personalRoot.ID, "alpha.txt", "text/plain", strings.NewReader("hello world from personal account"))
 
 	fbWork := drive.NewFakeBackend("work@example.com", 100*1024*1024*1024)
@@ -157,7 +157,7 @@ func TestMCPExtendedToolsAndVersionPropagation(t *testing.T) {
 	defer a.Close()
 
 	fb := drive.NewFakeBackend("mcp@example.com", 4*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	wsFolder, _ := fb.EnsureFolder(ctx, root.ID, "Project")
 	f1, _ := fb.UploadNew(ctx, root.ID, "Scan_001.pdf", "application/pdf", strings.NewReader("identical-bytes-mcp"))
 	fDup, _ := fb.UploadNew(ctx, root.ID, "Copy of Scan_001.pdf", "application/pdf", strings.NewReader("identical-bytes-mcp"))

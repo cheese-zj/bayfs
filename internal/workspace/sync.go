@@ -13,9 +13,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
 )
 
 type StatusKind string
@@ -143,7 +143,7 @@ func Pull(ctx context.Context, ws *Workspace, acct config.Account, store *index.
 			return nil, fmt.Errorf("create local dir for %s: %w", localRel, err)
 		}
 
-		tmpPath := localAbs + ".agentdrive.tmp"
+		tmpPath := localAbs + ".bayfs.tmp"
 		tmpFile, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 		if err != nil {
 			return nil, err

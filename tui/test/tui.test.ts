@@ -5,8 +5,8 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import test from "node:test"
 import { createTestApp } from "tui"
-import { createAgentDriveApp } from "../src/app.ts"
-import { AgentDriveClient, resolveBinaryPath } from "../src/client.ts"
+import { createBayFSApp } from "../src/app.ts"
+import { BayFSClient, resolveBinaryPath } from "../src/client.ts"
 
 async function waitForScreen(app: ReturnType<typeof createTestApp>, pattern: RegExp, timeoutMs = 6000): Promise<string> {
   const start = Date.now()
@@ -31,21 +31,21 @@ async function waitForIdle(app: ReturnType<typeof createTestApp>, timeoutMs = 40
 }
 
 test("Analytics & Navigation Suite: Overview, Treemap, Hygiene & Plans, Filter Modal, Palette, Preview, Idle & Ctrl+Q", async () => {
-  const labDir = mkdtempSync(join(tmpdir(), "agentdrive-tui-analytics-"))
+  const labDir = mkdtempSync(join(tmpdir(), "bayfs-tui-analytics-"))
   try {
     const bin = resolveBinaryPath()
     execFileSync(bin, ["demo", "seed", labDir, "--scenario", "hard", "--json"], { encoding: "utf8" })
 
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      AGENTDRIVE_CONFIG_DIR: join(labDir, "config"),
-      AGENTDRIVE_DATA_DIR: join(labDir, "data"),
-      AGENTDRIVE_MOCK_DIR: join(labDir, "mock"),
+      BAYFS_CONFIG_DIR: join(labDir, "config"),
+      BAYFS_DATA_DIR: join(labDir, "data"),
+      BAYFS_MOCK_DIR: join(labDir, "mock"),
     }
 
-    const client = new AgentDriveClient(bin, env)
+    const client = new BayFSClient(bin, env)
     let exitCode: number | null = null
-    const { view, keys, theme, cleanup } = createAgentDriveApp(client, {
+    const { view, keys, theme, cleanup } = createBayFSApp(client, {
       onExit: (code) => {
         exitCode = code
       },
@@ -55,7 +55,7 @@ test("Analytics & Navigation Suite: Overview, Treemap, Hygiene & Plans, Filter M
     try {
       // --- 1. Tab 1 (Overview): Pooled All Accounts + Health + Quota + Category + Age + Spotlight + Idle ---
       let screen = await waitForScreen(app, /Pooled Quota \(2 Accounts\)/)
-      assert.match(screen, /◆ agentdrive/)
+      assert.match(screen, /◆ bayfs/)
       assert.match(screen, /All Accounts \(2\)/)
       assert.match(screen, /Drive Health & Agent-Readiness/)
       assert.match(screen, /GRADE [A-F]\s+\d+\/100/)
@@ -272,16 +272,16 @@ test("Analytics & Navigation Suite: Overview, Treemap, Hygiene & Plans, Filter M
 })
 
 test("Hygiene & Plans renders invalid plan validation errors cleanly and blocks live apply", async () => {
-  const labDir = mkdtempSync(join(tmpdir(), "agentdrive-tui-badplan-"))
+  const labDir = mkdtempSync(join(tmpdir(), "bayfs-tui-badplan-"))
   try {
     const bin = resolveBinaryPath()
     execFileSync(bin, ["demo", "seed", labDir, "--scenario", "hard", "--json"], { encoding: "utf8" })
 
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      AGENTDRIVE_CONFIG_DIR: join(labDir, "config"),
-      AGENTDRIVE_DATA_DIR: join(labDir, "data"),
-      AGENTDRIVE_MOCK_DIR: join(labDir, "mock"),
+      BAYFS_CONFIG_DIR: join(labDir, "config"),
+      BAYFS_DATA_DIR: join(labDir, "data"),
+      BAYFS_MOCK_DIR: join(labDir, "mock"),
     }
 
     const badPlanPath = join(labDir, "invalid-plan.json")
@@ -307,8 +307,8 @@ test("Hygiene & Plans renders invalid plan validation errors cleanly and blocks 
       "utf8",
     )
 
-    const client = new AgentDriveClient(bin, env)
-    const { view, keys, theme, cleanup } = createAgentDriveApp(client, {
+    const client = new BayFSClient(bin, env)
+    const { view, keys, theme, cleanup } = createBayFSApp(client, {
       tab: "hygiene",
       planPath: badPlanPath,
     })
@@ -333,7 +333,7 @@ test("Hygiene & Plans renders invalid plan validation errors cleanly and blocks 
 })
 
 test("Onboarding, Setup & Health Suite: auto-launch, multi-candidate OAuth scan/import, sub-views, live MCP probe, snippet copy, and offline demo", async () => {
-  const labDir = mkdtempSync(join(tmpdir(), "agentdrive-tui-onboard-"))
+  const labDir = mkdtempSync(join(tmpdir(), "bayfs-tui-onboard-"))
   let demoParentDir: string | null = null
   try {
     const bin = resolveBinaryPath()
@@ -352,7 +352,7 @@ test("Onboarding, Setup & Health Suite: auto-launch, multi-candidate OAuth scan/
       JSON.stringify({
         installed: {
           client_id: "1111111111-alpha.apps.googleusercontent.com",
-          project_id: "agentdrive-proj-alpha",
+          project_id: "bayfs-proj-alpha",
           auth_uri: "https://accounts.google.com/o/oauth2/auth",
           token_uri: "https://oauth2.googleapis.com/token",
           client_secret: "test-secret-alpha-fixture",
@@ -366,7 +366,7 @@ test("Onboarding, Setup & Health Suite: auto-launch, multi-candidate OAuth scan/
       JSON.stringify({
         installed: {
           client_id: "2222222222-beta.apps.googleusercontent.com",
-          project_id: "agentdrive-proj-beta",
+          project_id: "bayfs-proj-beta",
           auth_uri: "https://accounts.google.com/o/oauth2/auth",
           token_uri: "https://oauth2.googleapis.com/token",
           client_secret: "test-secret-beta-fixture",
@@ -380,11 +380,11 @@ test("Onboarding, Setup & Health Suite: auto-launch, multi-candidate OAuth scan/
 
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      AGENTDRIVE_CONFIG_DIR: cfgDir,
-      AGENTDRIVE_DATA_DIR: dataDir,
+      BAYFS_CONFIG_DIR: cfgDir,
+      BAYFS_DATA_DIR: dataDir,
     }
-    const client = new AgentDriveClient(bin, env)
-    const { view, keys, theme, cleanup } = createAgentDriveApp(client, { scanDir: dlDir })
+    const client = new BayFSClient(bin, env)
+    const { view, keys, theme, cleanup } = createBayFSApp(client, { scanDir: dlDir })
     const app = createTestApp({ columns: 136, rows: 36, mouse: true, view, keys, theme })
 
     try {
@@ -420,7 +420,7 @@ test("Onboarding, Setup & Health Suite: auto-launch, multi-candidate OAuth scan/
 
       const scanAfterImport = client.authScan(dlDir)
       assert.equal(scanAfterImport.clients.length, 1, "expected 1 imported OAuth client")
-      assert.equal(scanAfterImport.clients[0]?.project_id, "agentdrive-proj-alpha")
+      assert.equal(scanAfterImport.clients[0]?.project_id, "bayfs-proj-alpha")
 
       // 3. Navigate Tab 4 sub-views: Health & Accounts (F2), Mounts (F3), Agents & MCP (F4).
       app.press("f2")
@@ -434,33 +434,33 @@ test("Onboarding, Setup & Health Suite: auto-launch, multi-candidate OAuth scan/
       assert.match(screen, /Mount Commands/)
       assert.match(screen, /Active WebDAV Mounts/)
       app.press("c")
-      assert.ok(app.copied().some((c) => c.includes("agentdrive mount")), "expected Mount command snippet copied")
+      assert.ok(app.copied().some((c) => c.includes("bayfs mount")), "expected Mount command snippet copied")
 
       app.press("f4")
-      screen = await waitForScreen(app, /✓ READY — agentdrive · 18 stdio tools/)
+      screen = await waitForScreen(app, /✓ READY — bayfs · 18 stdio tools/)
       assert.match(screen, /MCP & Skills Readiness/)
       assert.match(screen, /18 stdio tools/)
       assert.match(screen, /MCP Config Snippets/)
       // Copy Claude Code snippet ('c'), switch to Cursor ('down') and copy JSON snippet ('c'), copy skills ('s').
       app.press("c")
-      assert.ok(app.copied().some((c) => c.includes("claude mcp add agentdrive")), "expected Claude Code MCP snippet copied")
+      assert.ok(app.copied().some((c) => c.includes("claude mcp add bayfs")), "expected Claude Code MCP snippet copied")
       app.press("down")
       app.press("c")
       assert.ok(app.copied().some((c) => c.includes('"mcpServers"')), "expected Cursor JSON MCP snippet copied")
       app.press("s")
-      assert.ok(app.copied().some((c) => c.includes("npx skills add cheese-zj/agentdrive")), "expected Agent Skills command copied")
+      assert.ok(app.copied().some((c) => c.includes("npx skills add cheese-zj/bayfs")), "expected Agent Skills command copied")
 
-      // 4. Return to Wizard Welcome (F1 -> Esc -> Esc) and launch 10s offline demo sandbox ('d').
+      // 4. Return to Wizard Welcome (F1 -> Esc -> Esc) and launch 10s offline 9 TB demo sandbox ('d').
       app.press("f1")
       app.press("escape")
       app.press("escape")
       screen = await waitForScreen(app, /01 Welcome/)
       app.press("d")
-      screen = await waitForScreen(app, /All Accounts \(2\)/, 8000)
-      assert.match(screen, /Offline demo ready/)
+      screen = await waitForScreen(app, /All Accounts \(3\)/, 8000)
+      assert.match(screen, /Offline 9 TB demo ready/)
       await waitForScreen(app, /Drive Health & Agent-Readiness/, 6000)
-      if (client.env.AGENTDRIVE_CONFIG_DIR && client.env.AGENTDRIVE_CONFIG_DIR !== cfgDir) {
-        demoParentDir = dirname(client.env.AGENTDRIVE_CONFIG_DIR)
+      if (client.env.BAYFS_CONFIG_DIR && client.env.BAYFS_CONFIG_DIR !== cfgDir) {
+        demoParentDir = dirname(client.env.BAYFS_CONFIG_DIR)
       }
     } finally {
       await cleanup()
@@ -474,20 +474,20 @@ test("Onboarding, Setup & Health Suite: auto-launch, multi-candidate OAuth scan/
 })
 
 test("Setup & Health Account Manager supports set-default ('d') and set-access toggle ('t') on seeded sandbox", async () => {
-  const labDir = mkdtempSync(join(tmpdir(), "agentdrive-tui-acctmgr-"))
+  const labDir = mkdtempSync(join(tmpdir(), "bayfs-tui-acctmgr-"))
   try {
     const bin = resolveBinaryPath()
     execFileSync(bin, ["demo", "seed", labDir, "--scenario", "hard", "--json"], { encoding: "utf8" })
 
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      AGENTDRIVE_CONFIG_DIR: join(labDir, "config"),
-      AGENTDRIVE_DATA_DIR: join(labDir, "data"),
-      AGENTDRIVE_MOCK_DIR: join(labDir, "mock"),
+      BAYFS_CONFIG_DIR: join(labDir, "config"),
+      BAYFS_DATA_DIR: join(labDir, "data"),
+      BAYFS_MOCK_DIR: join(labDir, "mock"),
     }
 
-    const client = new AgentDriveClient(bin, env)
-    const { view, keys, theme, cleanup } = createAgentDriveApp(client, {
+    const client = new BayFSClient(bin, env)
+    const { view, keys, theme, cleanup } = createBayFSApp(client, {
       tab: "setup",
       setupSubView: "health",
     })

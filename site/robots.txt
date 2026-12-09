@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://cheese-zj.github.io/agentdrive/sitemap.xml
+Sitemap: https://bayfs.app/sitemap.xml

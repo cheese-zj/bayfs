@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
 )
 
 func TestAppTreeParentIDDuplicateFoldersAndUnlimited(t *testing.T) {
@@ -25,7 +25,7 @@ func TestAppTreeParentIDDuplicateFoldersAndUnlimited(t *testing.T) {
 	defer a.Close()
 
 	fb := drive.NewFakeBackend("tree@example.com", 2*1024*1024*1024*1024)
-	root, _ := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, _ := fb.EnsureFolder(ctx, "root", "BayFS")
 	a.Config.DefaultAccount = "personal"
 	a.Config.Accounts["personal"] = config.Account{
 		Name:           "personal",
@@ -131,7 +131,7 @@ func TestAppAuditAll(t *testing.T) {
 	defer a.Close()
 
 	fb1 := drive.NewFakeBackend("a1@example.com", 1024*1024*1024)
-	r1, _ := fb1.EnsureFolder(ctx, "root", "AgentDrive")
+	r1, _ := fb1.EnsureFolder(ctx, "root", "BayFS")
 	_, _ = fb1.UploadNew(ctx, r1.ID, "shared.pdf", "application/pdf", strings.NewReader("same-bytes-across-accounts"))
 
 	fb2 := drive.NewFakeBackend("a2@example.com", 2*1024*1024*1024)

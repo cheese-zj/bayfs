@@ -18,7 +18,7 @@ import {
 import { drawHairlinePanel, PALETTE, whiteSpinner } from "../anim.ts"
 import {
   type AccountSummary,
-  type AgentDriveClient,
+  type BayFSClient,
   type AuthDoctorReport,
   type DoctorCheck,
   formatBytes,
@@ -49,28 +49,28 @@ const MACOS_MOUNT_COMMANDS: readonly MountCommandSnippet[] = [
     label: "Native Finder (Recommended · Read-Only)",
     badge: "zero Developer licence",
     detail: "Mounts directly in Finder Locations (~/Library/CloudStorage) via macOS File Provider.",
-    command: "agentdrive mount --all --native",
+    command: "bayfs mount --all --native",
   },
   {
     id: "native-rw",
     label: "Native Finder (Read-Write)",
     badge: "editable",
     detail: "Enables file edits and uploads through native macOS File Provider.",
-    command: "agentdrive mount --all --native --read-write",
+    command: "bayfs mount --all --native --read-write",
   },
   {
     id: "webdav-ro",
     label: "Loopback WebDAV (Read-Only · No Xcode CLT)",
     badge: "zero build",
     detail: "Mounts via macOS mount_webdav over 127.0.0.1 with instant SQLite browsing.",
-    command: "agentdrive mount --all --mount-point ~/Drives/agentdrive --open",
+    command: "bayfs mount --all --mount-point ~/Drives/bayfs --open",
   },
   {
     id: "webdav-rw",
     label: "Loopback WebDAV (Read-Write)",
     badge: "editable",
     detail: "Loopback WebDAV mount with write support enabled.",
-    command: "agentdrive mount --all --mount-point ~/Drives/agentdrive --read-write --open",
+    command: "bayfs mount --all --mount-point ~/Drives/bayfs --read-write --open",
   },
 ]
 
@@ -79,29 +79,29 @@ const LINUX_MOUNT_COMMANDS: readonly MountCommandSnippet[] = [
     id: "gvfs-ro",
     label: "User-Space GVfs / WebDAV (Read-Only)",
     badge: "recommended",
-    detail: "Mounts locally at ~/Drives/agentdrive with zero root or FUSE kernel modules.",
-    command: "agentdrive mount --all --mount-point ~/Drives/agentdrive",
+    detail: "Mounts locally at ~/Drives/bayfs with zero root or FUSE kernel modules.",
+    command: "bayfs mount --all --mount-point ~/Drives/bayfs",
   },
   {
     id: "gvfs-rw",
     label: "User-Space GVfs / WebDAV (Read-Write)",
     badge: "editable",
     detail: "Enables writes through the local WebDAV mount point.",
-    command: "agentdrive mount --all --mount-point ~/Drives/agentdrive --read-write",
+    command: "bayfs mount --all --mount-point ~/Drives/bayfs --read-write",
   },
   {
     id: "loopback-ro",
     label: "Loopback WebDAV Server (Read-Only)",
     badge: "headless / gio",
     detail: "Serves http://127.0.0.1:8787 for gio mount, davfs2, or file managers.",
-    command: "agentdrive mount --all",
+    command: "bayfs mount --all",
   },
   {
     id: "loopback-rw",
     label: "Loopback WebDAV Server (Read-Write)",
     badge: "editable",
     detail: "Serves read-write loopback WebDAV on http://127.0.0.1:8787.",
-    command: "agentdrive mount --all --read-write",
+    command: "bayfs mount --all --read-write",
   },
 ]
 
@@ -170,7 +170,7 @@ function buildDoctorLines(checks: readonly DoctorCheck[], width: number): Styled
 }
 
 export function createSetupHealthStudio(
-  client: AgentDriveClient,
+  client: BayFSClient,
   callbacks: SetupHealthCallbacks,
 ): SetupHealthController {
   const isDarwin = process.platform === "darwin"
@@ -304,14 +304,14 @@ export function createSetupHealthStudio(
   async function runMCPProbe(): Promise<void> {
     if (disposed || mcpProbing) return
     mcpProbing = true
-    callbacks.setStatus("Probing agentdrive MCP stdio server...")
+    callbacks.setStatus("Probing bayfs MCP stdio server...")
     triggerRedraw()
     try {
       const res = await client.probeMCPAsync()
       if (disposed) return
       mcpProbe = res
       if (res.ok) {
-        callbacks.setStatus(`MCP ready · ${res.serverName || "agentdrive"} (${res.toolCount} tools)`)
+        callbacks.setStatus(`MCP ready · ${res.serverName || "bayfs"} (${res.toolCount} tools)`)
       } else {
         callbacks.setStatus(`MCP probe failed: ${res.error || "unknown error"}`, true)
       }
@@ -528,7 +528,7 @@ export function createSetupHealthStudio(
         frame,
         metaRect.x + 1,
         metaRect.y + 1,
-        truncate(`${whiteSpinner(timeSec)} Running agentdrive auth doctor...`, mw),
+        truncate(`${whiteSpinner(timeSec)} Running bayfs auth doctor...`, mw),
         WHITE_BOLD,
         metaRect,
       )
@@ -763,8 +763,8 @@ export function createSetupHealthStudio(
         y++,
         truncate(
           installed
-            ? `✓ Installed · ${native?.app_path || "~/Applications/AgentDrive.app"}`
-            : `○ Not installed yet (${native?.app_path || "~/Applications/AgentDrive.app"})`,
+            ? `✓ Installed · ${native?.app_path || "~/Applications/BayFS.app"}`
+            : `○ Not installed yet (${native?.app_path || "~/Applications/BayFS.app"})`,
           bw - 2,
         ),
         { bg: PALETTE.surface, fg: installed ? PALETTE.good : PALETTE.muted },
@@ -811,7 +811,7 @@ export function createSetupHealthStudio(
       if (y + 2 < bodyRect.y + bodyRect.rows) {
         y++
         const guideLines = wrap(
-          "1-time macOS setup: System Settings -> General -> Login Items & Extensions -> File Providers -> AgentDrive ON ([o] open).",
+          "1-time macOS setup: System Settings -> General -> Login Items & Extensions -> File Providers -> BayFS ON ([o] open).",
           bw - 2,
         )
         for (const ln of guideLines) {
@@ -870,7 +870,7 @@ export function createSetupHealthStudio(
         frame,
         confirmRect.x + 1,
         confirmRect.y + 1,
-        truncate("Press [y] to confirm `agentdrive mount native-remove --all`, [Esc] to cancel", cw),
+        truncate("Press [y] to confirm `bayfs mount native-remove --all`, [Esc] to cancel", cw),
         { bg: "#261214", fg: PALETTE.white },
         confirmRect,
       )
@@ -987,7 +987,7 @@ export function createSetupHealthStudio(
           probeBody,
         )
       } else {
-        for (const ln of wrap("✗ NOT ON PATH — MCP clients require `agentdrive` on PATH.", Math.max(12, pw - 2))) {
+        for (const ln of wrap("✗ NOT ON PATH — MCP clients require `bayfs` on PATH.", Math.max(12, pw - 2))) {
           if (y >= probeBody.y + probeBody.rows) break
           text(frame, probeBody.x + 3, y++, ln, { bg: PALETTE.surface, fg: PALETTE.bad, bold: true }, probeBody)
         }
@@ -1019,7 +1019,7 @@ export function createSetupHealthStudio(
         )
       } else if (mcpProbe?.ok) {
         const ver = mcpProbe.serverVersion ? mcpProbe.serverVersion : ""
-        const readyLine = `✓ READY — ${mcpProbe.serverName || "agentdrive"} · ${mcpProbe.toolCount} stdio tools`
+        const readyLine = `✓ READY — ${mcpProbe.serverName || "bayfs"} · ${mcpProbe.toolCount} stdio tools`
         text(
           frame,
           probeBody.x + 3,
@@ -1061,7 +1061,7 @@ export function createSetupHealthStudio(
         probeBody,
       )
       for (const ln of wrap(
-        "Installs agentdrive + agentdrive-organizer skills for safe planning, dedupe, and Drive workflows. Press [s] to copy.",
+        "Installs bayfs + bayfs-organizer skills for safe planning, dedupe, and Drive workflows. Press [s] to copy.",
         Math.max(12, pw - 2),
       )) {
         if (y >= probeBody.y + probeBody.rows) break

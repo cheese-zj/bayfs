@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	MetaDirName      = ".agentdrive"
+	MetaDirName      = ".bayfs"
 	ManifestFileName = "workspace.json"
 	BaselinesDirName = "baselines"
 	ManifestVersion  = 1
@@ -38,7 +38,7 @@ type TrackedFile struct {
 	LocalMod     time.Time `json:"local_mod,omitempty"`
 }
 
-// Manifest is persisted at <workspace>/.agentdrive/workspace.json.
+// Manifest is persisted at <workspace>/.bayfs/workspace.json.
 type Manifest struct {
 	Version      int                    `json:"version"`
 	Account      string                 `json:"account"`
@@ -71,7 +71,7 @@ func (w *Workspace) BaselinePath(relPath string) string {
 	return filepath.Join(w.BaselinesDir(), hex.EncodeToString(sum[:16]))
 }
 
-// Bind initialises a local directory as an agentdrive workspace bound to a remote folder.
+// Bind initialises a local directory as an bayfs workspace bound to a remote folder.
 func Bind(dir, account, remoteRootID, remotePath string, force bool) (*Workspace, error) {
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
@@ -128,7 +128,7 @@ func Load(dir string) (*Workspace, error) {
 	}, nil
 }
 
-// Discover walks upward from startDir to find the nearest bound agentdrive workspace.
+// Discover walks upward from startDir to find the nearest bound bayfs workspace.
 func Discover(startDir string) (*Workspace, error) {
 	curr, err := filepath.Abs(startDir)
 	if err != nil {
@@ -141,13 +141,13 @@ func Discover(startDir string) (*Workspace, error) {
 		}
 		parent := filepath.Dir(curr)
 		if parent == curr {
-			return nil, errors.New("not inside an agentdrive workspace; run `agentdrive workspace bind <account>:/<folder>` first")
+			return nil, errors.New("not inside an bayfs workspace; run `bayfs workspace bind <account>:/<folder>` first")
 		}
 		curr = parent
 	}
 }
 
-// Save writes .agentdrive/workspace.json atomically.
+// Save writes .bayfs/workspace.json atomically.
 func (w *Workspace) Save() error {
 	if err := os.MkdirAll(w.BaselinesDir(), 0o700); err != nil {
 		return fmt.Errorf("create workspace metadata dir: %w", err)

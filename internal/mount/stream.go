@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/drive"
 )
 
 const (
@@ -241,7 +241,7 @@ func (d *DriveFS) serveDriveFile(w http.ResponseWriter, r *http.Request, am Acco
 
 func (d *DriveFS) writeReadError(w http.ResponseWriter, err error) {
 	if errors.Is(err, errStormBlocked) {
-		http.Error(w, "agentdrive mount storm guard tripped: use `agentdrive search` instead of scanning the mount", http.StatusTooManyRequests)
+		http.Error(w, "bayfs mount storm guard tripped: use `bayfs search` instead of scanning the mount", http.StatusTooManyRequests)
 		return
 	}
 	if errors.Is(err, context.Canceled) {

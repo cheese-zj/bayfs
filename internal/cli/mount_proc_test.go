@@ -25,7 +25,7 @@ func TestUnescapeProcPath(t *testing.T) {
 
 func TestParseProcMountinfoAndMounts(t *testing.T) {
 	tmp := t.TempDir()
-	mnt := filepath.Join(tmp, "My Drives", "agentdrive")
+	mnt := filepath.Join(tmp, "My Drives", "bayfs")
 	if err := os.MkdirAll(mnt, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -58,32 +58,32 @@ func TestMountStatusParsers(t *testing.T) {
 	//    while ignoring non-loopback corporate WebDAV and non-WebDAV filesystems.
 	darwinOut := strings.Join([]string{
 		"/dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)",
-		"http://127.0.0.1:8787/ on /Users/alice/Drives/agentdrive (webdav, nodev, noexec, nosuid, mounted by alice)",
-		"http://localhost:8788/ on /Volumes/AgentDrive (personal) (webdav, read-only, nodev, nosuid, mounted by alice)",
+		"http://127.0.0.1:8787/ on /Users/alice/Drives/bayfs (webdav, nodev, noexec, nosuid, mounted by alice)",
+		"http://localhost:8788/ on /Volumes/BayFS (personal) (webdav, read-only, nodev, nosuid, mounted by alice)",
 		"https://webdav.corp.example.com/share on /Volumes/CorpShare (webdav, nodev, nosuid, mounted by alice)",
 	}, "\n")
 	darwinMounts := parseDarwinMountOutput(strings.NewReader(darwinOut))
 	if len(darwinMounts) != 2 {
 		t.Fatalf("parseDarwinMountOutput len = %d; want 2 (%+v)", len(darwinMounts), darwinMounts)
 	}
-	if darwinMounts[0].MountPoint != "/Users/alice/Drives/agentdrive" || darwinMounts[0].Source != "http://127.0.0.1:8787/" || darwinMounts[0].FSType != "webdav" {
+	if darwinMounts[0].MountPoint != "/Users/alice/Drives/bayfs" || darwinMounts[0].Source != "http://127.0.0.1:8787/" || darwinMounts[0].FSType != "webdav" {
 		t.Errorf("unexpected darwinMounts[0]: %+v", darwinMounts[0])
 	}
-	if darwinMounts[1].MountPoint != "/Volumes/AgentDrive (personal)" || darwinMounts[1].Source != "http://localhost:8788/" || darwinMounts[1].FSType != "webdav" {
+	if darwinMounts[1].MountPoint != "/Volumes/BayFS (personal)" || darwinMounts[1].Source != "http://localhost:8788/" || darwinMounts[1].FSType != "webdav" {
 		t.Errorf("unexpected darwinMounts[1]: %+v", darwinMounts[1])
 	}
 
 	// 2. Linux /proc/self/mountinfo WebDAV parsing.
 	linuxMountinfo := strings.Join([]string{
 		"24 1 0:21 / / rw,relatime shared:1 - ext4 /dev/sda1 rw",
-		`812 24 0:59 / /home/alice/My\040Drives/agentdrive rw,nosuid,nodev - fuse.davfs http://127.0.0.1:8787 rw`,
+		`812 24 0:59 / /home/alice/My\040Drives/bayfs rw,nosuid,nodev - fuse.davfs http://127.0.0.1:8787 rw`,
 		"813 24 0:60 / /mnt/corp rw,nosuid - fuse.davfs https://webdav.corp.example.com rw",
 	}, "\n")
 	linuxMounts := parseLinuxWebDAVMountinfo(strings.NewReader(linuxMountinfo))
 	if len(linuxMounts) != 1 {
 		t.Fatalf("parseLinuxWebDAVMountinfo len = %d; want 1 (%+v)", len(linuxMounts), linuxMounts)
 	}
-	if linuxMounts[0].MountPoint != "/home/alice/My Drives/agentdrive" || linuxMounts[0].Source != "http://127.0.0.1:8787" || linuxMounts[0].FSType != "fuse.davfs" {
+	if linuxMounts[0].MountPoint != "/home/alice/My Drives/bayfs" || linuxMounts[0].Source != "http://127.0.0.1:8787" || linuxMounts[0].FSType != "fuse.davfs" {
 		t.Errorf("unexpected linuxMounts[0]: %+v", linuxMounts[0])
 	}
 

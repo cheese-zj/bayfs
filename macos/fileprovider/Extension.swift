@@ -112,7 +112,7 @@ private final class DateParser {
 
 // MARK: - NSFileProviderItem Wrapper
 
-private final class AgentDriveItem: NSObject, NSFileProviderItem {
+private final class BayFSItem: NSObject, NSFileProviderItem {
     let dto: FPItemDTO
     private let parsedModDate: Date?
     private let resolvedType: UTType
@@ -120,7 +120,7 @@ private final class AgentDriveItem: NSObject, NSFileProviderItem {
     init(dto: FPItemDTO) {
         self.dto = dto
         self.parsedModDate = DateParser.parse(dto.modifiedTime)
-        self.resolvedType = AgentDriveItem.resolveUTType(
+        self.resolvedType = BayFSItem.resolveUTType(
             filename: dto.name,
             mimeType: dto.mimeType,
             isFolder: dto.isFolder
@@ -158,7 +158,7 @@ private final class AgentDriveItem: NSObject, NSFileProviderItem {
     }
 
     var filename: String {
-        dto.name.isEmpty ? "AgentDrive" : dto.name
+        dto.name.isEmpty ? "BayFS" : dto.name
     }
 
     var contentType: UTType {
@@ -260,7 +260,7 @@ private final class BridgeClient {
     }
 
     func accountPath(_ suffix: String) -> String {
-        return "/_agentdrive/fp/v1/accounts/\(escapeSegment(account))/\(suffix)"
+        return "/_bayfs/fp/v1/accounts/\(escapeSegment(account))/\(suffix)"
     }
 
     func makeRequest(method: String, path: String, query: [URLQueryItem] = []) -> URLRequest? {
@@ -316,7 +316,7 @@ private final class BridgeClient {
             return NSFileProviderError(.noSuchItem)
         case 409:
             if let colliding = errBody?.item {
-                return NSError.fileProviderErrorForCollision(with: AgentDriveItem(dto: colliding))
+                return NSError.fileProviderErrorForCollision(with: BayFSItem(dto: colliding))
             }
             return NSError(
                 domain: NSCocoaErrorDomain,
@@ -387,7 +387,7 @@ private final class EmptyEnumerator: NSObject, NSFileProviderEnumerator {
     }
 }
 
-private final class AgentDriveEnumerator: NSObject, NSFileProviderEnumerator {
+private final class BayFSEnumerator: NSObject, NSFileProviderEnumerator {
     private let client: BridgeClient
     private let container: NSFileProviderItemIdentifier
     private let lock = NSLock()
@@ -425,7 +425,7 @@ private final class AgentDriveEnumerator: NSObject, NSFileProviderEnumerator {
 
     func enumerateItems(for observer: NSFileProviderEnumerationObserver, startingAt page: NSFileProviderPage) {
         var query = [URLQueryItem(name: "limit", value: "500")]
-        if let cursor = AgentDriveEnumerator.cursorFromPage(page), !cursor.isEmpty {
+        if let cursor = BayFSEnumerator.cursorFromPage(page), !cursor.isEmpty {
             query.append(URLQueryItem(name: "cursor", value: cursor))
         }
 
@@ -451,7 +451,7 @@ private final class AgentDriveEnumerator: NSObject, NSFileProviderEnumerator {
                 return
             }
             if !dto.items.isEmpty {
-                let items = dto.items.map(AgentDriveItem.init)
+                let items = dto.items.map(BayFSItem.init)
                 observer.didEnumerate(items)
             }
             if let next = dto.nextCursor, !next.isEmpty {
@@ -501,7 +501,7 @@ private final class AgentDriveEnumerator: NSObject, NSFileProviderEnumerator {
                 return
             }
             if !dto.updated.isEmpty {
-                observer.didUpdate(dto.updated.map(AgentDriveItem.init))
+                observer.didUpdate(dto.updated.map(BayFSItem.init))
             }
             if !dto.deleted.isEmpty {
                 observer.didDeleteItems(withIdentifiers: dto.deleted.map { NSFileProviderItemIdentifier($0) })
@@ -515,8 +515,8 @@ private final class AgentDriveEnumerator: NSObject, NSFileProviderEnumerator {
 
 // MARK: - NSFileProviderReplicatedExtension
 
-@objc(AgentDriveFileProviderExtension)
-final class AgentDriveFileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
+@objc(BayFSFileProviderExtension)
+final class BayFSFileProviderExtension: NSObject, NSFileProviderReplicatedExtension {
     private let domain: NSFileProviderDomain
     private let client: BridgeClient
 
@@ -551,7 +551,7 @@ final class AgentDriveFileProviderExtension: NSObject, NSFileProviderReplicatedE
                 completionHandler(nil, NSFileProviderError(.noSuchItem))
                 return
             }
-            completionHandler(AgentDriveItem(dto: dto), nil)
+            completionHandler(BayFSItem(dto: dto), nil)
         }
         progress.cancellationHandler = { task.cancel() }
         return progress
@@ -590,7 +590,7 @@ final class AgentDriveFileProviderExtension: NSObject, NSFileProviderReplicatedE
             }
 
             let destURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("agdfp-\(UUID().uuidString)")
+                .appendingPathComponent("bayfsfp-\(UUID().uuidString)")
             do {
                 try FileManager.default.moveItem(at: tempURL, to: destURL)
             } catch {
@@ -617,7 +617,7 @@ final class AgentDriveFileProviderExtension: NSObject, NSFileProviderReplicatedE
                     completionHandler(nil, nil, NSFileProviderError(.noSuchItem))
                     return
                 }
-                completionHandler(destURL, AgentDriveItem(dto: dto), nil)
+                completionHandler(destURL, BayFSItem(dto: dto), nil)
             }
         }
         progress.addChild(dlTask.progress, withPendingUnitCount: 95)
@@ -673,7 +673,7 @@ final class AgentDriveFileProviderExtension: NSObject, NSFileProviderReplicatedE
             }
             do {
                 let dto = try JSONDecoder().decode(FPItemDTO.self, from: data)
-                completionHandler(AgentDriveItem(dto: dto), [], false, nil)
+                completionHandler(BayFSItem(dto: dto), [], false, nil)
             } catch {
                 completionHandler(nil, [], false, error)
             }
@@ -715,7 +715,7 @@ final class AgentDriveFileProviderExtension: NSObject, NSFileProviderReplicatedE
             guard wantsContent, let fileURL = newContents else {
                 if let priorDTO = priorDTO {
                     progress.completedUnitCount = 100
-                    completionHandler(AgentDriveItem(dto: priorDTO), [], false, nil)
+                    completionHandler(BayFSItem(dto: priorDTO), [], false, nil)
                     return
                 }
                 // Unsupported metadata-only change (e.g. mtime/xattr): return current item cleanly.
@@ -734,7 +734,7 @@ final class AgentDriveFileProviderExtension: NSObject, NSFileProviderReplicatedE
                         completionHandler(nil, [], false, NSFileProviderError(.noSuchItem))
                         return
                     }
-                    completionHandler(AgentDriveItem(dto: dto), [], false, nil)
+                    completionHandler(BayFSItem(dto: dto), [], false, nil)
                 }
                 progress.cancellationHandler = { t.cancel() }
                 return
@@ -764,7 +764,7 @@ final class AgentDriveFileProviderExtension: NSObject, NSFileProviderReplicatedE
                 }
                 do {
                     let dto = try JSONDecoder().decode(FPItemDTO.self, from: data)
-                    completionHandler(AgentDriveItem(dto: dto), [], false, nil)
+                    completionHandler(BayFSItem(dto: dto), [], false, nil)
                 } catch {
                     completionHandler(nil, [], false, error)
                 }
@@ -852,6 +852,6 @@ final class AgentDriveFileProviderExtension: NSObject, NSFileProviderReplicatedE
         if containerItemIdentifier == .trashContainer {
             return EmptyEnumerator()
         }
-        return AgentDriveEnumerator(client: client, container: containerItemIdentifier)
+        return BayFSEnumerator(client: client, container: containerItemIdentifier)
     }
 }

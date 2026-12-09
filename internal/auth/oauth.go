@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/bayfs/internal/config"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 )
@@ -259,7 +259,7 @@ func TokenSourceForAccount(ctx context.Context, paths config.Paths, cfg *config.
 	tokPath := paths.TokenFile(acct.Name)
 	tok, err := LoadToken(tokPath)
 	if err != nil {
-		return nil, fmt.Errorf("account %q is not logged in (missing token); run `agentdrive auth login %s`: %w", acct.Name, acct.Name, err)
+		return nil, fmt.Errorf("account %q is not logged in (missing token); run `bayfs auth login %s`: %w", acct.Name, acct.Name, err)
 	}
 	return NewPersistingTokenSource(ctx, oauthCfg, tok, tokPath), nil
 }
@@ -313,11 +313,11 @@ func randomURLToken(n int) (string, error) {
 
 const callbackSuccessHTML = `<!doctype html>
 <html>
-<head><meta charset="utf-8"><title>agentdrive — Authenticated</title>
+<head><meta charset="utf-8"><title>bayfs — Authenticated</title>
 <style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;max-width:520px;margin:80px auto;padding:0 24px;color:#111;line-height:1.5}
 .card{border:1px solid #e5e7eb;border-radius:12px;padding:24px;box-shadow:0 4px 16px rgba(0,0,0,.04)}
 h1{font-size:20px;margin:0 0 8px}p{color:#4b5563;margin:0}</style></head>
-<body><div class="card"><h1>agentdrive is connected</h1>
+<body><div class="card"><h1>bayfs is connected</h1>
 <p>Authentication succeeded. You can close this tab and return to your terminal.</p></div></body></html>`
 
 func callbackErrorHTML(code string) string {

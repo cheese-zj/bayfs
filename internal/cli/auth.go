@@ -11,21 +11,21 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/auth"
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/bayfs/internal/auth"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
 	"github.com/spf13/cobra"
 )
 
-// DoctorCheck is one diagnostic check item returned by `agentdrive auth doctor`.
+// DoctorCheck is one diagnostic check item returned by `bayfs auth doctor`.
 type DoctorCheck struct {
 	Item   string `json:"item"`
 	Status string `json:"status"`
 	Detail string `json:"detail"`
 }
 
-// DoctorReport is the structured readiness report returned by `agentdrive auth doctor --json`.
+// DoctorReport is the structured readiness report returned by `bayfs auth doctor --json`.
 type DoctorReport struct {
 	CLIVersion        string        `json:"cli_version"`
 	BinaryPath        string        `json:"binary_path"`
@@ -83,8 +83,8 @@ func newAuthCmd(st *rootState) *cobra.Command {
 			fmt.Fprintf(cmd.OutOrStdout(), "\nImported OAuth client %q (project: %s)\n", entry.Name, entry.ProjectID)
 			fmt.Fprintf(cmd.OutOrStdout(), "Stored securely at: %s\n\n", entry.FilePath)
 			fmt.Fprintln(cmd.OutOrStdout(), "Next step — connect your Google account(s):")
-			fmt.Fprintln(cmd.OutOrStdout(), "  agentdrive auth login personal")
-			fmt.Fprintln(cmd.OutOrStdout(), "  agentdrive auth login gemini-2tb")
+			fmt.Fprintln(cmd.OutOrStdout(), "  bayfs auth login personal")
+			fmt.Fprintln(cmd.OutOrStdout(), "  bayfs auth login gemini-2tb")
 			return nil
 		},
 	}
@@ -275,7 +275,7 @@ func newAuthCmd(st *rootState) *cobra.Command {
 				return st.printJSON(cmd.OutOrStdout(), entries)
 			}
 			if len(entries) == 0 {
-				fmt.Fprintln(cmd.OutOrStdout(), "No OAuth clients configured. Run `agentdrive auth setup`.")
+				fmt.Fprintln(cmd.OutOrStdout(), "No OAuth clients configured. Run `bayfs auth setup`.")
 				return nil
 			}
 			tw := newTabWriter(cmd.OutOrStdout())
@@ -307,7 +307,7 @@ func newAuthCmd(st *rootState) *cobra.Command {
 			if resolved, err := filepath.EvalSymlinks(binPath); err == nil && resolved != "" {
 				binPath = resolved
 			}
-			_, lookErr := exec.LookPath("agentdrive")
+			_, lookErr := exec.LookPath("bayfs")
 			onPath := lookErr == nil
 			nativeInstalled := isNativeFileProviderInstalled()
 			mockMode := strings.TrimSpace(os.Getenv(drive.EnvMockDir)) != ""
@@ -320,11 +320,11 @@ func newAuthCmd(st *rootState) *cobra.Command {
 			if onPath {
 				checks = append(checks, DoctorCheck{Item: "binary", Status: "ok", Detail: binPath + " (on PATH)"})
 			} else {
-				checks = append(checks, DoctorCheck{Item: "binary", Status: "warn", Detail: binPath + " (agentdrive not found on PATH)"})
+				checks = append(checks, DoctorCheck{Item: "binary", Status: "warn", Detail: binPath + " (bayfs not found on PATH)"})
 			}
 
 			if len(a.Config.Clients) == 0 && !mockMode {
-				checks = append(checks, DoctorCheck{Item: "oauth_clients", Status: "warn", Detail: "none imported; run `agentdrive auth setup`"})
+				checks = append(checks, DoctorCheck{Item: "oauth_clients", Status: "warn", Detail: "none imported; run `bayfs auth setup`"})
 			}
 			clientNames := make([]string, 0, len(a.Config.Clients))
 			for name := range a.Config.Clients {
@@ -346,7 +346,7 @@ func newAuthCmd(st *rootState) *cobra.Command {
 			}
 
 			if len(a.Config.Accounts) == 0 {
-				checks = append(checks, DoctorCheck{Item: "accounts", Status: "warn", Detail: "none connected; run `agentdrive auth login <name>`"})
+				checks = append(checks, DoctorCheck{Item: "accounts", Status: "warn", Detail: "none connected; run `bayfs auth login <name>`"})
 			}
 			for _, name := range a.Config.SortedAccountNames() {
 				acct := a.Config.Accounts[name]
@@ -371,7 +371,7 @@ func newAuthCmd(st *rootState) *cobra.Command {
 					checks = append(checks, DoctorCheck{
 						Item:   "account:" + name,
 						Status: "error",
-						Detail: "missing or unreadable token; run `agentdrive auth login " + name + "`",
+						Detail: "missing or unreadable token; run `bayfs auth login " + name + "`",
 					})
 					continue
 				}
@@ -381,13 +381,13 @@ func newAuthCmd(st *rootState) *cobra.Command {
 						checks = append(checks, DoctorCheck{
 							Item:   "account:" + name,
 							Status: "error",
-							Detail: fmt.Sprintf("access token expired %s and has no refresh_token; re-run `agentdrive auth login %s`", tok.Expiry.UTC().Format(time.RFC3339), name),
+							Detail: fmt.Sprintf("access token expired %s and has no refresh_token; re-run `bayfs auth login %s`", tok.Expiry.UTC().Format(time.RFC3339), name),
 						})
 					} else {
 						checks = append(checks, DoctorCheck{
 							Item:   "account:" + name,
 							Status: "warn",
-							Detail: "token has no refresh_token (will stop working once expired); re-run `agentdrive auth login " + name + "`",
+							Detail: "token has no refresh_token (will stop working once expired); re-run `bayfs auth login " + name + "`",
 						})
 					}
 					continue
@@ -426,7 +426,7 @@ func newAuthCmd(st *rootState) *cobra.Command {
 						checks = append(checks, DoctorCheck{
 							Item:   "account:" + name,
 							Status: "error",
-							Detail: fmt.Sprintf("live token refresh failed: %v (Google Cloud Testing-mode apps expire refresh tokens after 7 days; publish app or re-run `agentdrive auth login %s`)", verifyErr, name),
+							Detail: fmt.Sprintf("live token refresh failed: %v (Google Cloud Testing-mode apps expire refresh tokens after 7 days; publish app or re-run `bayfs auth login %s`)", verifyErr, name),
 						})
 						continue
 					}
@@ -442,7 +442,7 @@ func newAuthCmd(st *rootState) *cobra.Command {
 					checks = append(checks, DoctorCheck{
 						Item:   "account:" + name,
 						Status: "warn",
-						Detail: fmt.Sprintf("%s mode=%s access=%s (access token expired %s; refresh_token present — note Google Cloud Testing-mode apps expire refresh tokens after 7 days; run `agentdrive auth doctor --verify`; %s)", acct.Email, acct.Mode, acct.Access, tok.Expiry.UTC().Format(time.RFC3339), syncInfo),
+						Detail: fmt.Sprintf("%s mode=%s access=%s (access token expired %s; refresh_token present — note Google Cloud Testing-mode apps expire refresh tokens after 7 days; run `bayfs auth doctor --verify`; %s)", acct.Email, acct.Mode, acct.Access, tok.Expiry.UTC().Format(time.RFC3339), syncInfo),
 					})
 					continue
 				}
@@ -474,7 +474,7 @@ func newAuthCmd(st *rootState) *cobra.Command {
 				return st.printJSON(cmd.OutOrStdout(), report)
 			}
 			out := cmd.OutOrStdout()
-			fmt.Fprintf(out, "agentdrive %s (%s)\n", report.CLIVersion, report.BinaryPath)
+			fmt.Fprintf(out, "bayfs %s (%s)\n", report.CLIVersion, report.BinaryPath)
 			tw := newTabWriter(out)
 			fmt.Fprintln(tw, "CHECK\tSTATUS\tDETAIL")
 			for _, c := range report.Checks {
@@ -485,7 +485,7 @@ func newAuthCmd(st *rootState) *cobra.Command {
 	}
 	doctorCmd.Flags().BoolVar(&verifyTokens, "verify", false, "Attempt a live OAuth token refresh check (skipped in mock mode)")
 
-	// auth scan (used by `agentdrive tui` onboarding radar and scripts)
+	// auth scan (used by `bayfs tui` onboarding radar and scripts)
 	var scanDir string
 	scanCmd := &cobra.Command{
 		Use:   "scan",
@@ -584,7 +584,7 @@ func newAccountsCmd(st *rootState) *cobra.Command {
 				return st.printJSON(cmd.OutOrStdout(), summaries)
 			}
 			if len(summaries) == 0 {
-				fmt.Fprintln(cmd.OutOrStdout(), "No accounts connected. Run `agentdrive auth setup` then `agentdrive auth login <name>`.")
+				fmt.Fprintln(cmd.OutOrStdout(), "No accounts connected. Run `bayfs auth setup` then `bayfs auth login <name>`.")
 				return nil
 			}
 			tw := newTabWriter(cmd.OutOrStdout())

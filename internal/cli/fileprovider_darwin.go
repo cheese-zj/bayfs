@@ -18,15 +18,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/mount"
-	"github.com/cheese-zj/agentdrive/macos/fileprovider"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/mount"
+	"github.com/cheese-zj/bayfs/macos/fileprovider"
 	"github.com/spf13/cobra"
 )
 
 const (
 	defaultNativeFPAddr = "127.0.0.1:8789"
-	fpExtBundleID       = "dev.agentdrive.app.fileprovider"
+	fpExtBundleID       = "app.bayfs.fileprovider"
 	lsRegisterPath      = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 )
 
@@ -60,15 +60,15 @@ func nativeAppBundlePath() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve home directory: %w", err)
 	}
-	return filepath.Join(home, "Applications", "AgentDrive.app"), nil
+	return filepath.Join(home, "Applications", "BayFS.app"), nil
 }
 
 func nativeHostExecutable(appPath string) string {
-	return filepath.Join(appPath, "Contents", "MacOS", "AgentDrive")
+	return filepath.Join(appPath, "Contents", "MacOS", "BayFS")
 }
 
 func nativeExtBundlePath(appPath string) string {
-	return filepath.Join(appPath, "Contents", "PlugIns", "AgentDriveFileProvider.appex")
+	return filepath.Join(appPath, "Contents", "PlugIns", "BayFSFileProvider.appex")
 }
 
 func ensureFPBridgeToken(paths config.Paths) (string, error) {
@@ -141,7 +141,7 @@ func ensureNativeAppInstalled(endpoint, token string, forceRebuild bool, logf fu
 		return "", fmt.Errorf("create %s: %w", appsDir, err)
 	}
 
-	srcDir, err := os.MkdirTemp("", "agentdrive-fp-src-*")
+	srcDir, err := os.MkdirTemp("", "bayfs-fp-src-*")
 	if err != nil {
 		return "", err
 	}
@@ -160,7 +160,7 @@ func ensureNativeAppInstalled(endpoint, token string, forceRebuild bool, logf fu
 		return "", err
 	}
 
-	stageApp := filepath.Join(appsDir, fmt.Sprintf(".AgentDrive.app.tmp-%d", os.Getpid()))
+	stageApp := filepath.Join(appsDir, fmt.Sprintf(".BayFS.app.tmp-%d", os.Getpid()))
 	_ = os.RemoveAll(stageApp)
 	defer os.RemoveAll(stageApp)
 
@@ -190,24 +190,24 @@ func ensureNativeAppInstalled(endpoint, token string, forceRebuild bool, logf fu
 	}
 
 	// Compile host app binary.
-	if out, err := exec.Command("swiftc", "-O", hostSrc, "-o", filepath.Join(stageAppMacOS, "AgentDrive")).CombinedOutput(); err != nil {
-		return "", fmt.Errorf("compile AgentDrive host app: %w (%s)", err, strings.TrimSpace(string(out)))
+	if out, err := exec.Command("swiftc", "-O", hostSrc, "-o", filepath.Join(stageAppMacOS, "BayFS")).CombinedOutput(); err != nil {
+		return "", fmt.Errorf("compile BayFS host app: %w (%s)", err, strings.TrimSpace(string(out)))
 	}
 
 	// Compile File Provider appex binary.
 	extArgs := []string{
 		"-O",
-		"-module-name", "AgentDriveFileProvider",
+		"-module-name", "BayFSFileProvider",
 		"-application-extension",
 		"-Xlinker", "-e", "-Xlinker", "_NSExtensionMain",
 		"-framework", "FileProvider",
 		"-framework", "UniformTypeIdentifiers",
 		"-framework", "Foundation",
 		extSrc,
-		"-o", filepath.Join(stageExtMacOS, "AgentDriveFileProvider"),
+		"-o", filepath.Join(stageExtMacOS, "BayFSFileProvider"),
 	}
 	if out, err := exec.Command("swiftc", extArgs...).CombinedOutput(); err != nil {
-		return "", fmt.Errorf("compile AgentDriveFileProvider extension: %w (%s)", err, strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("compile BayFSFileProvider extension: %w (%s)", err, strings.TrimSpace(string(out)))
 	}
 
 	// Ad-hoc sign inside-out with App Sandbox + localhost network client entitlements.
@@ -298,7 +298,7 @@ func runNativeHost(ctx context.Context, appPath string, args ...string) (*native
 		if res.Error != "" {
 			return &res, fmt.Errorf("%s", res.Error)
 		}
-		return nil, fmt.Errorf("AgentDrive %s failed: %w (%s)", strings.Join(args, " "), err, trimmed)
+		return nil, fmt.Errorf("BayFS %s failed: %w (%s)", strings.Join(args, " "), err, trimmed)
 	}
 	if !res.OK && res.Error != "" {
 		return &res, fmt.Errorf("%s", res.Error)
@@ -356,7 +356,7 @@ func runNativeFileProviderMount(
 	if opts.ReadWrite {
 		modeLabel = "read-write"
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "agentdrive native File Provider serving %d account(s) (%s) via %s\n", len(accounts), modeLabel, endpoint)
+	fmt.Fprintf(cmd.OutOrStdout(), "bayfs native File Provider serving %d account(s) (%s) via %s\n", len(accounts), modeLabel, endpoint)
 
 	var registeredDomains []nativeDomainInfo
 	var needsEnable []nativeDomainInfo
@@ -386,7 +386,7 @@ func runNativeFileProviderMount(
 	_, _ = runNativeHost(ctx, appPath, "--signal", "--all")
 
 	if len(needsEnable) > 0 {
-		fmt.Fprintln(cmd.OutOrStdout(), "\nOne-time macOS step: open System Settings -> General -> Login Items & Extensions -> File Providers and toggle AgentDrive ON.")
+		fmt.Fprintln(cmd.OutOrStdout(), "\nOne-time macOS step: open System Settings -> General -> Login Items & Extensions -> File Providers and toggle BayFS ON.")
 	} else if opts.OpenFinder && len(registeredDomains) > 0 && registeredDomains[0].URL != "" {
 		_ = exec.Command("open", registeredDomains[0].URL).Start()
 	}
@@ -537,7 +537,7 @@ func newMountNativeSubcmds(st *rootState) []*cobra.Command {
 				return st.printJSON(cmd.OutOrStdout(), status)
 			}
 			if !status.Installed {
-				fmt.Fprintln(cmd.OutOrStdout(), "AgentDrive.app is not installed yet. Run `agentdrive mount --native` first.")
+				fmt.Fprintln(cmd.OutOrStdout(), "BayFS.app is not installed yet. Run `bayfs mount --native` first.")
 				return nil
 			}
 			if len(status.Domains) == 0 {
@@ -564,7 +564,7 @@ func newMountNativeSubcmds(st *rootState) []*cobra.Command {
 				return err
 			}
 			if _, err := os.Stat(nativeHostExecutable(appPath)); err != nil {
-				return fmt.Errorf("AgentDrive.app not installed at %s", appPath)
+				return fmt.Errorf("BayFS.app not installed at %s", appPath)
 			}
 			var targets []string
 			if removeAll {
@@ -599,7 +599,7 @@ func newMountNativeSubcmds(st *rootState) []*cobra.Command {
 			return nil
 		},
 	}
-	removeCmd.Flags().BoolVar(&removeAll, "all", false, "Remove all registered AgentDrive File Provider domains")
+	removeCmd.Flags().BoolVar(&removeAll, "all", false, "Remove all registered BayFS File Provider domains")
 
 	return []*cobra.Command{statusCmd, removeCmd}
 }

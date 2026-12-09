@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>AgentDrive</string>
+	<string>BayFS</string>
 	<key>CFBundleExecutable</key>
-	<string>AgentDriveFileProvider</string>
+	<string>BayFSFileProvider</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.agentdrive.app.fileprovider</string>
+	<string>app.bayfs.fileprovider</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>AgentDriveFileProvider</string>
+	<string>BayFSFileProvider</string>
 	<key>CFBundlePackageType</key>
 	<string>XPC!</string>
 	<key>CFBundleShortVersionString</key>
@@ -34,7 +34,7 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.fileprovider-nonui</string>
 		<key>NSExtensionPrincipalClass</key>
-		<string>AgentDriveFileProviderExtension</string>
+		<string>BayFSFileProviderExtension</string>
 	</dict>
 </dict>
 </plist>

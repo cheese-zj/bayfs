@@ -8,9 +8,9 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"github.com/cheese-zj/agentdrive/internal/app"
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/mcp"
+	"github.com/cheese-zj/bayfs/internal/app"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/mcp"
 	"github.com/spf13/cobra"
 )
 
@@ -22,27 +22,27 @@ type rootState struct {
 	dataDir   string
 }
 
-// NewRootCmd constructs the full agentdrive CLI command tree.
+// NewRootCmd constructs the full bayfs CLI command tree.
 func NewRootCmd() *cobra.Command {
 	st := &rootState{}
 
 	root := &cobra.Command{
-		Use:   "agentdrive",
+		Use:   "bayfs",
 		Short: "Agent-native Google Drive CLI, local SQLite index, workspace sync, and MCP server",
-		Long: `agentdrive lets AI agents and developers safely use Google Drive storage across
+		Long: `bayfs lets AI agents and developers safely use Google Drive storage across
 multiple accounts without POSIX search storms or risking personal files.
 
 Start here:
-  1. agentdrive auth setup          (one-time ~2 min BYO OAuth guide)
-  2. agentdrive auth login personal (isolated AgentDrive/ disk by default)
-  3. agentdrive ls personal:/`,
+  1. bayfs auth setup          (one-time ~2 min BYO OAuth guide)
+  2. bayfs auth login personal (isolated BayFS/ disk by default)
+  3. bayfs ls personal:/`,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 
 	root.PersistentFlags().BoolVar(&st.jsonOut, "json", false, "Output structured JSON")
-	root.PersistentFlags().StringVar(&st.configDir, "config-dir", "", "Override config directory (default ~/.config/agentdrive)")
-	root.PersistentFlags().StringVar(&st.dataDir, "data-dir", "", "Override data directory (default ~/.local/share/agentdrive)")
+	root.PersistentFlags().StringVar(&st.configDir, "config-dir", "", "Override config directory (default ~/.config/bayfs)")
+	root.PersistentFlags().StringVar(&st.dataDir, "data-dir", "", "Override data directory (default ~/.local/share/bayfs)")
 
 	root.AddCommand(
 		newAuthCmd(st),
@@ -105,7 +105,7 @@ func newMCPCmd(st *rootState) *cobra.Command {
 	mcp.ServerVersion = Version
 	return &cobra.Command{
 		Use:   "mcp",
-		Short: "Run the agentdrive MCP server over stdio (JSON-RPC 2.0)",
+		Short: "Run the bayfs MCP server over stdio (JSON-RPC 2.0)",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			mcp.ServerVersion = Version
 			a, err := st.openApp()
@@ -122,12 +122,12 @@ func newMCPCmd(st *rootState) *cobra.Command {
 func newVersionCmd(st *rootState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
-		Short: "Print agentdrive version",
+		Short: "Print bayfs version",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if st.jsonOut {
 				return st.printJSON(cmd.OutOrStdout(), map[string]string{"version": Version})
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "agentdrive %s\n", Version)
+			fmt.Fprintf(cmd.OutOrStdout(), "bayfs %s\n", Version)
 			return nil
 		},
 	}

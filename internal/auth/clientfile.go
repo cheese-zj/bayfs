@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/bayfs/internal/config"
 )
 
 type rawGoogleClientJSON struct {
@@ -58,7 +58,7 @@ func ParseDesktopClientJSON(raw []byte) (*ValidatedClient, error) {
 	}, nil
 }
 
-// ImportClientJSON validates sourcePath and installs it under ~/.config/agentdrive/clients/<name>.json.
+// ImportClientJSON validates sourcePath and installs it under ~/.config/bayfs/clients/<name>.json.
 func ImportClientJSON(paths config.Paths, name, sourcePath string) (config.ClientEntry, error) {
 	if err := config.ValidateName(name); err != nil {
 		return config.ClientEntry{}, err

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
 )
 
 const PlanVersion = 1
@@ -114,7 +114,7 @@ func ParsePlanBytes(raw []byte) (*Plan, error) {
 	dec.DisallowUnknownFields()
 	var p Plan
 	if err := dec.Decode(&p); err != nil {
-		return nil, fmt.Errorf("parse plan JSON (strict schema): %w (run `agentdrive plan schema` for exact field names)", err)
+		return nil, fmt.Errorf("parse plan JSON (strict schema): %w (run `bayfs plan schema` for exact field names)", err)
 	}
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
 		return nil, errors.New("parse plan JSON: unexpected trailing content after JSON object")

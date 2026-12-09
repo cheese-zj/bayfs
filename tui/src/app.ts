@@ -30,7 +30,7 @@ import {
 import { drawWhiteProgressBar, PALETTE, whiteSpinner } from "./anim.ts"
 import {
   type AccountSummary,
-  type AgentDriveClient,
+  type BayFSClient,
   type AuditReport,
   formatBytes,
   type MountStatusResponse,
@@ -166,7 +166,7 @@ function countActiveMounts(status: MountStatusResponse | null): { total: number;
   return { total: nativeCount + webdavCount, nativeCount, webdavCount }
 }
 
-export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOptions = {}) {
+export function createBayFSApp(client: BayFSClient, opts: InitialTuiOptions = {}) {
   let redrawHook: (() => void) | null = null
   let lastFrame: Frame | null = null
   const triggerRedraw = () => redrawHook?.()
@@ -749,15 +749,15 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       triggerRedraw()
     },
     onLaunchDemo: async () => {
-      const demoDir = mkdtempSync(join(tmpdir(), "agentdrive-demo-"))
-      setStatus("Seeding offline multi-account demo Drives...")
+      const demoDir = mkdtempSync(join(tmpdir(), "bayfs-demo-"))
+      setStatus("Seeding offline 9 TB multi-account demo Drives...")
       try {
-        const res = await client.seedDemoSandboxAsync(demoDir, "hard")
+        const res = await client.seedDemoSandboxAsync(demoDir, "showcase")
         client.setEnv({
           ...client.env,
-          AGENTDRIVE_CONFIG_DIR: res.config_dir,
-          AGENTDRIVE_DATA_DIR: res.data_dir,
-          AGENTDRIVE_MOCK_DIR: res.mock_dir,
+          BAYFS_CONFIG_DIR: res.config_dir,
+          BAYFS_DATA_DIR: res.data_dir,
+          BAYFS_MOCK_DIR: res.mock_dir,
         })
         invalidateCaches()
         loadAccountsSync(ALL_ACCOUNTS)
@@ -765,7 +765,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
         treemapView.resetAccount()
         syncQuotaTarget()
         switchTab("overview")
-        setStatus("Offline demo ready — exploring seeded personal + work Drives!")
+        setStatus("Offline 9 TB demo ready — exploring personal + studio-5tb + work Drives!")
       } catch (err) {
         setStatus(`Demo seed failed: ${(err as Error).message}`, true)
       }
@@ -1057,7 +1057,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
     paint(frame, railRow, { bg: PALETTE.ground, fg: PALETTE.faint })
 
     const timeSec = frame.time / 1000
-    let x = text(frame, topRow.x + 1, topRow.y, "◆ agentdrive", { ...HEADER_BG, fg: PALETTE.white, bold: true }, topRow)
+    let x = text(frame, topRow.x + 1, topRow.y, "◆ bayfs", { ...HEADER_BG, fg: PALETTE.white, bold: true }, topRow)
 
     if (accounts.length === 0) {
       x = text(frame, x, topRow.y, "  setup required", { ...HEADER_BG, fg: PALETTE.secondary }, topRow)
@@ -1177,7 +1177,7 @@ export function createAgentDriveApp(client: AgentDriveClient, opts: InitialTuiOp
       lines.push(`- **Drive Web:** ${st?.web_view_link ?? t.web_view_link}`)
     }
     if (m.loadingStat) {
-      lines.push("", "_Fetching metadata via `agentdrive stat`..._")
+      lines.push("", "_Fetching metadata via `bayfs stat`..._")
     }
     if (m.error) {
       lines.push("", `> **Note:** ${m.error}`)

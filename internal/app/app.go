@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/auth"
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
-	"github.com/cheese-zj/agentdrive/internal/mount"
-	"github.com/cheese-zj/agentdrive/internal/organize"
-	"github.com/cheese-zj/agentdrive/internal/workspace"
+	"github.com/cheese-zj/bayfs/internal/auth"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
+	"github.com/cheese-zj/bayfs/internal/mount"
+	"github.com/cheese-zj/bayfs/internal/organize"
+	"github.com/cheese-zj/bayfs/internal/workspace"
 )
 
 // BackendFactory creates a Drive Backend for a configured account.
@@ -140,7 +140,7 @@ func (a *App) Sync(ctx context.Context, accountName string, allAccounts, fullRes
 			accounts = append(accounts, a.Config.Accounts[name])
 		}
 		if len(accounts) == 0 {
-			return nil, errors.New("no accounts configured; run `agentdrive auth login <name>`")
+			return nil, errors.New("no accounts configured; run `bayfs auth login <name>`")
 		}
 	} else {
 		acct, err := a.Config.ResolveAccount(accountName)
@@ -419,7 +419,7 @@ func (a *App) Search(ctx context.Context, query, accountName string, allAccounts
 		accounts = append(accounts, acct)
 	}
 	if len(accounts) == 0 {
-		return nil, errors.New("no accounts configured; run `agentdrive auth login <name>`")
+		return nil, errors.New("no accounts configured; run `bayfs auth login <name>`")
 	}
 
 	if !remote {
@@ -551,7 +551,7 @@ func (a *App) Download(ctx context.Context, targetSpec, localDest string, maxByt
 	}
 	f := resolved.File
 	if f.IsFolder() {
-		return nil, errors.New("target is a folder; use `agentdrive workspace bind` + `pull` for directories")
+		return nil, errors.New("target is a folder; use `bayfs workspace bind` + `pull` for directories")
 	}
 	if maxBytes <= 0 {
 		maxBytes = workspace.DefaultMaxPullBytes
@@ -586,7 +586,7 @@ func (a *App) Download(ctx context.Context, targetSpec, localDest string, maxByt
 		return nil, err
 	}
 
-	tmpPath := absDest + ".agentdrive.tmp"
+	tmpPath := absDest + ".bayfs.tmp"
 	out, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
 		return nil, err
@@ -692,7 +692,7 @@ func (a *App) Upload(ctx context.Context, localPath, remoteTargetSpec string) (*
 		return nil, fmt.Errorf("stat local file %s: %w", localPath, err)
 	}
 	if info.IsDir() {
-		return nil, errors.New("upload takes a single file; for directories use `agentdrive workspace bind` + `push`")
+		return nil, errors.New("upload takes a single file; for directories use `bayfs workspace bind` + `push`")
 	}
 
 	backend, err := a.backendFor(ctx, acct)
@@ -1002,7 +1002,7 @@ func (a *App) Audit(ctx context.Context, targetSpec string, maxItems int, refres
 func (a *App) AuditAll(ctx context.Context, maxItems int, refresh bool) (*organize.PooledAuditReport, error) {
 	names := a.Config.SortedAccountNames()
 	if len(names) == 0 {
-		return nil, errors.New("no accounts configured; run `agentdrive auth login <name>`")
+		return nil, errors.New("no accounts configured; run `bayfs auth login <name>`")
 	}
 	if refresh {
 		if _, err := a.Sync(ctx, "", true, false); err != nil {
@@ -1088,7 +1088,7 @@ func (a *App) BuildMountFS(ctx context.Context, accountName string, allAccounts 
 			accounts = append(accounts, a.Config.Accounts[name])
 		}
 		if len(accounts) == 0 {
-			return nil, nil, errors.New("no accounts configured; run `agentdrive auth login <name>`")
+			return nil, nil, errors.New("no accounts configured; run `bayfs auth login <name>`")
 		}
 	} else {
 		acct, err := a.Config.ResolveAccount(accountName)

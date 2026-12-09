@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 
-REPO="${AGENTDRIVE_REPO:-cheese-zj/agentdrive}"
-VERSION="${AGENTDRIVE_VERSION:-}"
-INSTALL_DIR="${AGENTDRIVE_INSTALL_DIR:-}"
+REPO="${BAYFS_REPO:-cheese-zj/bayfs}"
+VERSION="${BAYFS_VERSION:-}"
+INSTALL_DIR="${BAYFS_INSTALL_DIR:-}"
 
 say() {
   printf '%s\n' "$*"
@@ -44,7 +44,7 @@ download_file() {
   elif need_cmd wget; then
     wget -qO "$dest" "$url"
   else
-    err "curl or wget is required to download agentdrive"
+    err "curl or wget is required to download bayfs"
   fi
 }
 
@@ -78,7 +78,7 @@ main() {
 
   os=$(detect_os)
   arch=$(detect_arch)
-  archive="agentdrive_${os}_${arch}.tar.gz"
+  archive="bayfs_${os}_${arch}.tar.gz"
   target_dir=$(resolve_install_dir)
 
   if [ -n "$VERSION" ]; then
@@ -91,7 +91,7 @@ main() {
     base_url="https://github.com/${REPO}/releases/latest/download"
   fi
 
-  tmpdir=$(mktemp -d 2>/dev/null || mktemp -d -t agentdrive-install)
+  tmpdir=$(mktemp -d 2>/dev/null || mktemp -d -t bayfs-install)
   cleanup() {
     rm -rf "$tmpdir"
   }
@@ -110,22 +110,22 @@ main() {
   fi
 
   tar -xzf "${tmpdir}/${archive}" -C "$tmpdir"
-  [ -f "${tmpdir}/agentdrive" ] || err "release archive missing agentdrive binary"
+  [ -f "${tmpdir}/bayfs" ] || err "release archive missing bayfs binary"
 
   mkdir -p "$target_dir"
-  chmod 0755 "${tmpdir}/agentdrive"
-  mv -f "${tmpdir}/agentdrive" "${target_dir}/agentdrive"
+  chmod 0755 "${tmpdir}/bayfs"
+  mv -f "${tmpdir}/bayfs" "${target_dir}/bayfs"
 
-  if [ -f "${tmpdir}/agentdrive-tui" ]; then
-    chmod 0755 "${tmpdir}/agentdrive-tui"
-    mv -f "${tmpdir}/agentdrive-tui" "${target_dir}/agentdrive-tui"
-    say "Installed agentdrive CLI and standalone TUI to ${target_dir}:"
-    say "  ${target_dir}/agentdrive"
-    say "  ${target_dir}/agentdrive-tui"
+  if [ -f "${tmpdir}/bayfs-tui" ]; then
+    chmod 0755 "${tmpdir}/bayfs-tui"
+    mv -f "${tmpdir}/bayfs-tui" "${target_dir}/bayfs-tui"
+    say "Installed bayfs CLI and standalone TUI to ${target_dir}:"
+    say "  ${target_dir}/bayfs"
+    say "  ${target_dir}/bayfs-tui"
   else
-    say "Installed agentdrive CLI to ${target_dir}/agentdrive"
+    say "Installed bayfs CLI to ${target_dir}/bayfs"
   fi
-  "${target_dir}/agentdrive" version || true
+  "${target_dir}/bayfs" version || true
 
   case ":${PATH:-}:" in
     *":${target_dir}:"*) ;;
@@ -138,9 +138,9 @@ main() {
 
   say ""
   say "Next steps:"
-  say "  agentdrive tui --setup   # guided Google Drive OAuth & onboarding studio"
-  say "  agentdrive mcp           # start the stdio MCP server for AI agents"
-  say "  agentdrive mount --all   # mount your configured Google Drive accounts"
+  say "  bayfs tui --setup   # guided Google Drive OAuth & onboarding studio"
+  say "  bayfs mcp           # start the stdio MCP server for AI agents"
+  say "  bayfs mount --all   # mount your configured Google Drive accounts"
 }
 
 main "$@"

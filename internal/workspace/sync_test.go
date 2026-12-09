@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
 )
 
 func setupTestEnv(t *testing.T) (context.Context, config.Account, *index.Store, *drive.FakeBackend, *drive.File) {
@@ -23,7 +23,7 @@ func setupTestEnv(t *testing.T) (context.Context, config.Account, *index.Store, 
 	t.Cleanup(func() { _ = store.Close() })
 
 	fb := drive.NewFakeBackend("dev@example.com", 2*1024*1024*1024*1024)
-	root, err := fb.EnsureFolder(ctx, "root", "AgentDrive")
+	root, err := fb.EnsureFolder(ctx, "root", "BayFS")
 	if err != nil {
 		t.Fatal(err)
 	}

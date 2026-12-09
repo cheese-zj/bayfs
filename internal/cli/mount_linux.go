@@ -190,7 +190,7 @@ func mountWebDAVBackend(ctx context.Context, spec webdavMountSpec) (bool, string
 	if spec.MountPoint == "" {
 		fmt.Fprintf(spec.Out, "WebDAV URL: %s  (file manager: %s)\n", spec.URL, davURL)
 		fmt.Fprintf(spec.Out, "Mount from desktop (no root):  gio mount %s\n", davURL)
-		fmt.Fprintf(spec.Out, "Mount via davfs2 (directory):  sudo mount -t davfs -o %s,uid=$(id -u),gid=$(id -g) %s ~/Drives/agentdrive\n", rwMode, spec.URL)
+		fmt.Fprintf(spec.Out, "Mount via davfs2 (directory):  sudo mount -t davfs -o %s,uid=$(id -u),gid=$(id -g) %s ~/Drives/bayfs\n", rwMode, spec.URL)
 		fmt.Fprintln(spec.Out, "Press Ctrl+C to stop")
 		if spec.OpenManager {
 			openLinuxPath(davURL)

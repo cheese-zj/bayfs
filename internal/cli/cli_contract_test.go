@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/auth"
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
-	"github.com/cheese-zj/agentdrive/internal/mcp"
-	"github.com/cheese-zj/agentdrive/internal/organize"
+	"github.com/cheese-zj/bayfs/internal/auth"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
+	"github.com/cheese-zj/bayfs/internal/mcp"
+	"github.com/cheese-zj/bayfs/internal/organize"
 	"golang.org/x/oauth2"
 )
 
@@ -46,7 +46,7 @@ func TestAccountManageJSONAndPurgeSQLite(t *testing.T) {
 	cfg.DefaultAccount = "personal"
 	cfg.Accounts["personal"] = config.Account{
 		Name: "personal", Email: "p@example.com", Mode: config.ModeAgentDisk, Access: config.AccessRW,
-		RootFolderID: "root_p", RootFolderName: "AgentDrive", CreatedAt: time.Now().UTC(),
+		RootFolderID: "root_p", RootFolderName: "BayFS", CreatedAt: time.Now().UTC(),
 	}
 	cfg.Accounts["work"] = config.Account{
 		Name: "work", Email: "w@example.com", Mode: config.ModeFull, Access: config.AccessRW,
@@ -64,7 +64,7 @@ func TestAccountManageJSONAndPurgeSQLite(t *testing.T) {
 		t.Fatal(err)
 	}
 	fbP := drive.NewFakeBackend("p@example.com", 1024*1024)
-	rP, _ := fbP.EnsureFolder(ctx, "root", "AgentDrive")
+	rP, _ := fbP.EnsureFolder(ctx, "root", "BayFS")
 	_, _ = fbP.UploadNew(ctx, rP.ID, "file1.txt", "text/plain", strings.NewReader("hello"))
 	_, _ = store.SyncAccount(ctx, "personal", rP.ID, rP.Name, fbP, true)
 
@@ -150,15 +150,15 @@ func TestAuthDoctorJSONDiagnostics(t *testing.T) {
 	cfg.DefaultAccount = "expired_acct"
 	cfg.Accounts["expired_acct"] = config.Account{
 		Name: "expired_acct", Email: "exp@example.com", Mode: config.ModeAgentDisk, Access: config.AccessRW,
-		RootFolderID: "r1", RootFolderName: "AgentDrive",
+		RootFolderID: "r1", RootFolderName: "BayFS",
 	}
 	cfg.Accounts["noref_acct"] = config.Account{
 		Name: "noref_acct", Email: "noref@example.com", Mode: config.ModeAgentDisk, Access: config.AccessRW,
-		RootFolderID: "r2", RootFolderName: "AgentDrive",
+		RootFolderID: "r2", RootFolderName: "BayFS",
 	}
 	cfg.Accounts["healthy_acct"] = config.Account{
 		Name: "healthy_acct", Email: "ok@example.com", Mode: config.ModeAgentDisk, Access: config.AccessRW,
-		RootFolderID: "r3", RootFolderName: "AgentDrive",
+		RootFolderID: "r3", RootFolderName: "BayFS",
 	}
 	if err := config.Save(paths, cfg); err != nil {
 		t.Fatal(err)
@@ -253,7 +253,7 @@ func TestMountStatusJSONAndAuditAllAndNonNullEmptyArrays(t *testing.T) {
 	if err := json.Unmarshal([]byte(auditAllOut), &pooled); err != nil {
 		t.Fatalf("decode audit --all (%q): %v", auditAllOut, err)
 	}
-	if pooled.TotalAccounts != 2 || pooled.TotalFiles == 0 || pooled.CombinedHealthGrade == "" {
+	if pooled.TotalAccounts != 3 || pooled.TotalFiles == 0 || pooled.CombinedHealthGrade == "" {
 		t.Errorf("unexpected pooled audit report: %+v", pooled)
 	}
 
@@ -335,7 +335,7 @@ func TestMountStatusJSONAndAuditAllAndNonNullEmptyArrays(t *testing.T) {
 		t.Errorf("expected parent_id on tree entry, got %+v", treeItems[0])
 	}
 
-	// Verify `mount native-status --json` on macOS when AgentDrive.app is not installed.
+	// Verify `mount native-status --json` on macOS when BayFS.app is not installed.
 	if runtime.GOOS == "darwin" {
 		fakeHome := t.TempDir()
 		t.Setenv("HOME", fakeHome)
@@ -350,7 +350,7 @@ func TestMountStatusJSONAndAuditAllAndNonNullEmptyArrays(t *testing.T) {
 		if !ns.Supported || ns.Installed || ns.Domains == nil || len(ns.Domains) != 0 {
 			t.Errorf("unexpected uninstalled native-status: %+v", ns)
 		}
-		wantApp := filepath.Join(fakeHome, "Applications", "AgentDrive.app")
+		wantApp := filepath.Join(fakeHome, "Applications", "BayFS.app")
 		if ns.AppPath != wantApp {
 			t.Errorf("native-status app_path = %q; want %q", ns.AppPath, wantApp)
 		}

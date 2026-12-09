@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
+	"github.com/cheese-zj/bayfs/internal/config"
 )
 
 const sampleDesktopJSON = `{
   "installed": {
     "client_id": "12345.apps.googleusercontent.com",
-    "project_id": "my-agentdrive-proj",
+    "project_id": "my-bayfs-proj",
     "auth_uri": "https://accounts.google.com/o/oauth2/auth",
     "token_uri": "https://oauth2.googleapis.com/token",
     "client_secret": "GOCSPX-secret-value",
@@ -48,8 +48,8 @@ func TestParseAndImportDesktopClientJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ImportClientJSON: %v", err)
 	}
-	if entry.ProjectID != "my-agentdrive-proj" {
-		t.Errorf("ProjectID = %q; want my-agentdrive-proj", entry.ProjectID)
+	if entry.ProjectID != "my-bayfs-proj" {
+		t.Errorf("ProjectID = %q; want my-bayfs-proj", entry.ProjectID)
 	}
 	info, err := os.Stat(entry.FilePath)
 	if err != nil {

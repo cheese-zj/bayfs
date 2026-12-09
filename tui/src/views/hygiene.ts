@@ -17,7 +17,7 @@ import {
 import { drawHairlinePanel, PALETTE, whiteSpinner } from "../anim.ts"
 import {
   type AccountSummary,
-  type AgentDriveClient,
+  type BayFSClient,
   type AuditFileRef,
   type AuditReport,
   formatBytes,
@@ -144,7 +144,7 @@ function pickCleanestKeeper<T extends { path: string }>(files: readonly T[]): T[
 }
 
 export function createHygieneView(
-  client: AgentDriveClient,
+  client: BayFSClient,
   callbacks: HygieneCallbacks,
   initialPlanPath?: string,
 ): HygieneController {
@@ -344,7 +344,7 @@ export function createHygieneView(
       summary: `TUI hygiene plan: ${chosen.length} item(s), reclaim ${formatBytes(reclaim)}`,
       operations: ops,
     }
-    const dest = join(tmpdir(), `agentdrive-tui-plan-${acct.name}.json`)
+    const dest = join(tmpdir(), `bayfs-tui-plan-${acct.name}.json`)
     try {
       client.savePlanFile(dest, doc)
       planLog = [
@@ -861,7 +861,7 @@ export function createHygieneView(
     if (!planDoc && !planValidating) {
       text(frame, planInner.x + 1, planInner.y + 1, "No cleanup plan loaded yet.", { bg: PALETTE.surface, fg: PALETTE.white, bold: true }, planInner)
       text(frame, planInner.x + 1, planInner.y + 2, "• Select duplicates / empty folders on the left with [Space] and press [g].", { bg: PALETTE.surface, fg: PALETTE.secondary }, planInner)
-      text(frame, planInner.x + 1, planInner.y + 3, "• Or launch with `agentdrive tui --plan <ai-plan.json>` to review an AI plan.", { bg: PALETTE.surface, fg: PALETTE.muted }, planInner)
+      text(frame, planInner.x + 1, planInner.y + 3, "• Or launch with `bayfs tui --plan <ai-plan.json>` to review an AI plan.", { bg: PALETTE.surface, fg: PALETTE.muted }, planInner)
       return
     }
 

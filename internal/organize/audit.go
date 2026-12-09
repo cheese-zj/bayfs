@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
 )
 
 // AuditSummary gives high-level health metrics for an account or subtree.
@@ -92,7 +92,7 @@ type NameCollision struct {
 	Files []FileRef `json:"files"`
 }
 
-// AuditReport is the compact, token-efficient Drive health report returned by `agentdrive audit`.
+// AuditReport is the compact, token-efficient Drive health report returned by `bayfs audit`.
 type AuditReport struct {
 	Summary         AuditSummary            `json:"summary"`
 	ByCategory      map[string]CategoryStat `json:"by_category"`

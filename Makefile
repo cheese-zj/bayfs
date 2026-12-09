@@ -1,14 +1,14 @@
 .PHONY: build build-tui build-all test test-go test-tui test-tui-native vet tui install clean
 
-BINARY := bin/agentdrive
-TUI_BINARY := bin/agentdrive-tui
+BINARY := bin/bayfs
+TUI_BINARY := bin/bayfs-tui
 VERSION ?= $(shell v=`git describe --tags --always --dirty 2>/dev/null`; if [ -n "$$v" ]; then printf '%s' "$$v" | sed 's/^v//'; else printf 'dev'; fi)
-LDFLAGS := -s -w -X github.com/cheese-zj/agentdrive/internal/cli.Version=$(VERSION)
+LDFLAGS := -s -w -X github.com/cheese-zj/bayfs/internal/cli.Version=$(VERSION)
 INSTALL_DIR ?= $(if $(GOBIN),$(GOBIN),$(HOME)/.local/bin)
 
 build:
 	mkdir -p bin
-	go build -trimpath -ldflags="$(LDFLAGS)" -o $(BINARY) ./cmd/agentdrive
+	go build -trimpath -ldflags="$(LDFLAGS)" -o $(BINARY) ./cmd/bayfs
 
 build-tui:
 	mkdir -p bin
@@ -36,9 +36,9 @@ tui: build-all
 
 install: build-all
 	mkdir -p "$(INSTALL_DIR)"
-	install -m 0755 $(BINARY) "$(INSTALL_DIR)/agentdrive"
-	install -m 0755 $(TUI_BINARY) "$(INSTALL_DIR)/agentdrive-tui"
-	@echo "Installed agentdrive and agentdrive-tui to $(INSTALL_DIR)"
+	install -m 0755 $(BINARY) "$(INSTALL_DIR)/bayfs"
+	install -m 0755 $(TUI_BINARY) "$(INSTALL_DIR)/bayfs-tui"
+	@echo "Installed bayfs and bayfs-tui to $(INSTALL_DIR)"
 	@case ":$$PATH:" in \
 		*":$(INSTALL_DIR):"*) ;; \
 		*) echo "Add $(INSTALL_DIR) to your PATH:"; echo "  export PATH=\"$(INSTALL_DIR):\$$PATH\"" ;; \

@@ -17,9 +17,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/config"
-	"github.com/cheese-zj/agentdrive/internal/drive"
-	"github.com/cheese-zj/agentdrive/internal/index"
+	"github.com/cheese-zj/bayfs/internal/config"
+	"github.com/cheese-zj/bayfs/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/index"
 )
 
 const (
@@ -373,7 +373,7 @@ func (d *DriveFS) recordDownloadAndCheckStorm(pathHint string) error {
 	d.dlStamps = kept
 
 	if len(d.dlStamps) > d.opts.StormLimit {
-		d.opts.Logf("WARNING: download storm detected (%d remote reads in 10s, latest %s). Prefer `agentdrive search` instead of scanning the mount.", len(d.dlStamps), pathHint)
+		d.opts.Logf("WARNING: download storm detected (%d remote reads in 10s, latest %s). Prefer `bayfs search` instead of scanning the mount.", len(d.dlStamps), pathHint)
 		if d.opts.BlockStorms {
 			return errStormBlocked
 		}

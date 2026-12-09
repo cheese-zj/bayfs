@@ -4,8 +4,8 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createTestApp, type TestCell } from "tui"
-import { createAgentDriveApp } from "../src/app.ts"
-import { AgentDriveClient, resolveBinaryPath } from "../src/client.ts"
+import { createBayFSApp } from "../src/app.ts"
+import { BayFSClient, resolveBinaryPath } from "../src/client.ts"
 
 interface CapturedCell {
   t: string
@@ -78,22 +78,22 @@ const bin = resolveBinaryPath()
 const frames: CapturedFrame[] = []
 
 // --- PART 1: Realistic 9 TB Multi-Account Showcase (Overview, Treemap, Hygiene & Plans, Filter) ---
-const demoDir = mkdtempSync(join(tmpdir(), "agentdrive-9tb-"))
+const demoDir = mkdtempSync(join(tmpdir(), "bayfs-9tb-"))
 try {
-  execFileSync(process.execPath, [join(repoRoot, "scripts", "seed-showcase.mjs"), demoDir], {
-    env: { ...process.env, AGENTDRIVE_BIN: bin },
+  execFileSync(bin, ["demo", "seed", demoDir, "--scenario", "showcase", "--json"], {
+    env: process.env,
     encoding: "utf8",
   })
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    AGENTDRIVE_CONFIG_DIR: join(demoDir, "config"),
-    AGENTDRIVE_DATA_DIR: join(demoDir, "data"),
-    AGENTDRIVE_MOCK_DIR: join(demoDir, "mock"),
+    BAYFS_CONFIG_DIR: join(demoDir, "config"),
+    BAYFS_DATA_DIR: join(demoDir, "data"),
+    BAYFS_MOCK_DIR: join(demoDir, "mock"),
   }
 
-  const client = new AgentDriveClient(bin, env)
-  const { view, keys, theme, cleanup } = createAgentDriveApp(client, { tab: "overview" })
+  const client = new BayFSClient(bin, env)
+  const { view, keys, theme, cleanup } = createBayFSApp(client, { tab: "overview" })
   const app = createTestApp({ columns: COLS, rows: ROWS, mouse: true, view, keys, theme })
 
   try {
@@ -253,7 +253,7 @@ try {
 }
 
 // --- PART 2: Guided Setup Studio (Live White Braille OAuth Radar) ---
-const onboardDir = mkdtempSync(join(tmpdir(), "agentdrive-onboard-"))
+const onboardDir = mkdtempSync(join(tmpdir(), "bayfs-onboard-"))
 try {
   const cfgDir = join(onboardDir, "config")
   const dataDir = join(onboardDir, "data")
@@ -263,11 +263,11 @@ try {
   mkdirSync(dlDir, { recursive: true })
 
   writeFileSync(
-    join(dlDir, "client_secret_my_agentdrive.json"),
+    join(dlDir, "client_secret_my_bayfs.json"),
     JSON.stringify({
       installed: {
-        client_id: "1234567890-agentdrive.apps.googleusercontent.com",
-        project_id: "my-agentdrive-2tb",
+        client_id: "1234567890-bayfs.apps.googleusercontent.com",
+        project_id: "my-bayfs-2tb",
         auth_uri: "https://accounts.google.com/o/oauth2/auth",
         token_uri: "https://oauth2.googleapis.com/token",
         client_secret: "GOCSPX-demo-showcase-secret",
@@ -279,11 +279,11 @@ try {
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    AGENTDRIVE_CONFIG_DIR: cfgDir,
-    AGENTDRIVE_DATA_DIR: dataDir,
+    BAYFS_CONFIG_DIR: cfgDir,
+    BAYFS_DATA_DIR: dataDir,
   }
-  const client = new AgentDriveClient(bin, env)
-  const { view, keys, theme, cleanup } = createAgentDriveApp(client, { scanDir: dlDir })
+  const client = new BayFSClient(bin, env)
+  const { view, keys, theme, cleanup } = createBayFSApp(client, { scanDir: dlDir })
   const app = createTestApp({ columns: COLS, rows: ROWS, mouse: true, view, keys, theme })
 
   try {
@@ -301,7 +301,7 @@ try {
     }
     // Live ~/Downloads white braille radar
     app.press("enter")
-    await waitForMatch(app, /client_secret_my_agentdrive\.json/)
+    await waitForMatch(app, /client_secret_my_bayfs\.json/)
     for (let i = 0; i < 36; i++) {
       app.advance(66)
       frames.push(

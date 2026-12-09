@@ -1,4 +1,4 @@
-module github.com/cheese-zj/agentdrive
+module github.com/cheese-zj/bayfs
 
 go 1.26.0
 

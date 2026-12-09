@@ -1,9 +1,9 @@
 ---
-name: agentdrive-organizer
-description: Meta-prompting playbook for safely auditing and reorganising a messy Google Drive with agentdrive using a 4-stage Scout -> Taxonomist -> Adversarial Verifier -> Reversible Executor protocol. Use when asked to sort, deduplicate, clean up, or restructure Google Drive folders.
+name: bayfs-organizer
+description: Meta-prompting playbook for safely auditing and reorganising a messy Google Drive with bayfs using a 4-stage Scout -> Taxonomist -> Adversarial Verifier -> Reversible Executor protocol. Use when asked to sort, deduplicate, clean up, or restructure Google Drive folders.
 ---
 
-# agentdrive Meta-Prompting Drive Organiser
+# bayfs Meta-Prompting Drive Organiser
 
 Never sort a Google Drive by running ad-hoc `mv` and `rm` commands in a loop. Always run this 4-stage cognitive protocol so every move is content-verified, schema-validated, previewed, and 100% reversible.
 
@@ -14,12 +14,12 @@ Never sort a Google Drive by running ad-hoc `mv` and `rm` commands in a loop. Al
 Adopt a **read-only Scout** mindset. Do not propose folder names yet; collect ground truth cleanly with minimal tokens:
 
 1. **Inventory accounts & rules:**
-   - Run `agentdrive accounts --json`. Identify writable target accounts (`access: "rw"`) vs read-only reference accounts (`access: "ro"`).
-   - For multi-account storage pooling, run `agentdrive audit --all --json` first to inspect combined quota, cross-account MD5 duplicates, composite Drive Health score (`0–100`, grade `A`–`F`), staleness buckets, and sharing exposure.
-   - Check read-only reference accounts (e.g. `work`) via `agentdrive tree work:/ --limit 0 --json` for naming handbooks, conventions, or archive rules before deciding names.
+   - Run `bayfs accounts --json`. Identify writable target accounts (`access: "rw"`) vs read-only reference accounts (`access: "ro"`).
+   - For multi-account storage pooling, run `bayfs audit --all --json` first to inspect combined quota, cross-account MD5 duplicates, composite Drive Health score (`0–100`, grade `A`–`F`), staleness buckets, and sharing exposure.
+   - Check read-only reference accounts (e.g. `work`) via `bayfs tree work:/ --limit 0 --json` for naming handbooks, conventions, or archive rules before deciding names.
 2. **Full local picture in 2 calls per target account (zero Drive API calls):**
-   - `agentdrive audit <account>:/ --json`
-   - `agentdrive tree <account>:/ --limit 0 --json`
+   - `bayfs audit <account>:/ --json`
+   - `bayfs tree <account>:/ --limit 0 --json`
 3. **Bounded Content-Peeking Budget:**
    - Only inspect **ambiguous text/Doc files** (`Untitled*`, `Scan_*`, `Document_*`, generic `notes.md`/`dump.csv`, or colliding names like duplicate `budget.csv`).
    - Always inspect by ID when paths collide (`<account>:id:<file_id>`).
@@ -46,7 +46,7 @@ Switch to a **Taxonomist** mindset. Design a clean, minimal, durable folder stru
    - Include pre-existing empty folders **and** legacy junk folders that will become empty once their files move out.
    - **Ordering rule for nested empty folders:** list child folders BEFORE their parent folder (e.g. trash `/Misc/Temp` before `/Misc`).
 4. **Verify exact JSON schema:**
-   - Run `agentdrive plan schema` if unsure. Unknown JSON keys are rejected strictly.
+   - Run `bayfs plan schema` if unsure. Unknown JSON keys are rejected strictly.
 
 ---
 
@@ -54,8 +54,8 @@ Switch to a **Taxonomist** mindset. Design a clean, minimal, durable folder stru
 
 Switch to an **Adversarial Critic** mindset. Try to break your own plan before executing anything:
 
-1. Run `agentdrive plan validate <plan.json> --json`: must return `"valid": true` with zero errors.
-2. Run `agentdrive plan apply <plan.json> --dry-run --json`: review every action line.
+1. Run `bayfs plan validate <plan.json> --json`: must return `"valid": true` with zero errors.
+2. Run `bayfs plan apply <plan.json> --dry-run --json`: review every action line.
 3. Check these 5 invariants explicitly:
    - [ ] Zero bytes of oversized videos/binaries were downloaded during Stage 1.
    - [ ] Zero operations target read-only (`ro`) accounts.
@@ -66,7 +66,7 @@ Switch to an **Adversarial Critic** mindset. Try to break your own plan before e
 If working interactively with a human, invite them to review and approve the plan visually in Tab 3 (`Hygiene & Plans`) of the standalone terminal UI:
 
 ```bash
-agentdrive tui --plan <plan.json>
+bayfs tui --plan <plan.json>
 ```
 
 ---
@@ -74,11 +74,11 @@ agentdrive tui --plan <plan.json>
 ## Stage 4: Reversible Executor (Apply & Proof)
 
 1. Apply the validated plan:
-   `agentdrive plan apply <plan.json> --json`
+   `bayfs plan apply <plan.json> --json`
 2. Record the returned `journal_path`.
-3. Verify the resulting Drive with `agentdrive audit <account>:/ --json` and `agentdrive tree <account>:/`:
+3. Verify the resulting Drive with `bayfs audit <account>:/ --json` and `bayfs tree <account>:/`:
    - Confirm `duplicate_group_count == 0`, `name_collision_count == 0`, `root_loose_file_count == 0`, `clutter_file_count == 0`, and `empty_folder_count == 0`.
 4. Always report the exact **Before vs After** audit table AND the 1-click undo command:
    ```bash
-   agentdrive plan rollback <journal_path>
+   bayfs plan rollback <journal_path>
    ```

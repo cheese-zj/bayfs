@@ -527,7 +527,7 @@ func (g *GoogleBackend) Move(ctx context.Context, id, addParentID, removeParentI
 	return convertFile(updated), nil
 }
 
-// Trash moves a file to Google Drive Trash. agentdrive never calls permanent Files.Delete.
+// Trash moves a file to Google Drive Trash. bayfs never calls permanent Files.Delete.
 func (g *GoogleBackend) Trash(ctx context.Context, id string) error {
 	_, err := doWithRetry(ctx, func() (*gd.File, error) {
 		return g.svc.Files.Update(id, &gd.File{Trashed: true}).

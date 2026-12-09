@@ -64,7 +64,7 @@ func listActiveWebDAVMounts(ctx context.Context) []WebDAVMountInfo {
 		fsType := unix.ByteSliceToString(buf[i].Fstypename[:])
 		source := unix.ByteSliceToString(buf[i].Mntfromname[:])
 		mntOn := unix.ByteSliceToString(buf[i].Mntonname[:])
-		if isAgentDriveMountCandidate(mntOn, source, fsType) {
+		if isBayFSMountCandidate(mntOn, source, fsType) {
 			mounts = append(mounts, WebDAVMountInfo{
 				MountPoint: mntOn,
 				Source:     source,
@@ -88,9 +88,9 @@ func mountWebDAVBackend(ctx context.Context, spec webdavMountSpec) (bool, string
 	vol := strings.TrimSpace(spec.VolumeName)
 	if vol == "" {
 		if spec.AccountLabel != "" {
-			vol = "AgentDrive (" + spec.AccountLabel + ")"
+			vol = "BayFS (" + spec.AccountLabel + ")"
 		} else {
-			vol = "AgentDrive"
+			vol = "BayFS"
 		}
 	}
 

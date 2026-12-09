@@ -183,7 +183,7 @@ if args.isEmpty {
 switch args[0] {
 case "--add":
     guard args.count >= 2 else {
-        emitJSON(CommandResult(ok: false, error: "usage: AgentDrive --add <id> [display-name]", domain: nil, domains: nil))
+        emitJSON(CommandResult(ok: false, error: "usage: BayFS --add <id> [display-name]", domain: nil, domains: nil))
         exit(2)
     }
     let id = args[1]
@@ -191,7 +191,7 @@ case "--add":
     exit(runAdd(id: id, displayName: display))
 case "--remove":
     guard args.count >= 2 else {
-        emitJSON(CommandResult(ok: false, error: "usage: AgentDrive --remove <id>", domain: nil, domains: nil))
+        emitJSON(CommandResult(ok: false, error: "usage: BayFS --remove <id>", domain: nil, domains: nil))
         exit(2)
     }
     exit(runRemove(id: args[1]))

@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>AgentDrive</string>
+	<string>BayFS</string>
 	<key>CFBundleExecutable</key>
-	<string>AgentDrive</string>
+	<string>BayFS</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.agentdrive.app</string>
+	<string>app.bayfs</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>AgentDrive</string>
+	<string>BayFS</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

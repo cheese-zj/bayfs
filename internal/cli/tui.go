@@ -77,13 +77,13 @@ func newTuiCmd(st *rootState) *cobra.Command {
 				if resolved, err := filepath.EvalSymlinks(selfExe); err == nil {
 					selfExe = resolved
 				}
-				c.Env = append(c.Env, "AGENTDRIVE_BIN="+selfExe)
+				c.Env = append(c.Env, "BAYFS_BIN="+selfExe)
 			}
 			if st.configDir != "" {
-				c.Env = append(c.Env, "AGENTDRIVE_CONFIG_DIR="+st.configDir)
+				c.Env = append(c.Env, "BAYFS_CONFIG_DIR="+st.configDir)
 			}
 			if st.dataDir != "" {
-				c.Env = append(c.Env, "AGENTDRIVE_DATA_DIR="+st.dataDir)
+				c.Env = append(c.Env, "BAYFS_DATA_DIR="+st.dataDir)
 			}
 			return c.Run()
 		},
@@ -118,24 +118,24 @@ func locateTUIEntryFrom(exePath, wd string, lookPath func(string) (string, error
 		}
 	}
 
-	// 1. Prefer a sibling native agentdrive-tui binary beside the executable.
+	// 1. Prefer a sibling native bayfs-tui binary beside the executable.
 	for _, dir := range exeDirs {
-		candidate := filepath.Join(dir, "agentdrive-tui")
+		candidate := filepath.Join(dir, "bayfs-tui")
 		if isRegularFile(candidate) {
 			return "", candidate, nil
 		}
 	}
 
-	// 2. Fall back to agentdrive-tui discovered on PATH.
+	// 2. Fall back to bayfs-tui discovered on PATH.
 	if lookPath != nil {
-		if pathBin, err := lookPath("agentdrive-tui"); err == nil && pathBin != "" && isRegularFile(pathBin) {
+		if pathBin, err := lookPath("bayfs-tui"); err == nil && pathBin != "" && isRegularFile(pathBin) {
 			return "", pathBin, nil
 		}
 	}
 
 	// 3. Fall back to a locally built native binary in the working directory.
 	if wd != "" {
-		candidate := filepath.Join(wd, "bin", "agentdrive-tui")
+		candidate := filepath.Join(wd, "bin", "bayfs-tui")
 		if isRegularFile(candidate) {
 			return "", candidate, nil
 		}
@@ -155,7 +155,7 @@ func locateTUIEntryFrom(exePath, wd string, lookPath func(string) (string, error
 		}
 	}
 
-	return "", "", errors.New("could not find the standalone agentdrive-tui binary or tui/src/index.ts; reinstall via `curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh` (which ships agentdrive-tui), or run `make build-tui` in the repository")
+	return "", "", errors.New("could not find the standalone bayfs-tui binary or tui/src/index.ts; reinstall via `curl -fsSL https://bayfs.app/install.sh | sh` (which ships bayfs-tui), or run `make build-tui` in the repository")
 }
 
 func isRegularFile(path string) bool {

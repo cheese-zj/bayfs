@@ -14,14 +14,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cheese-zj/agentdrive/internal/drive"
+	"github.com/cheese-zj/bayfs/internal/drive"
 )
 
 const (
 	// FPRootIdentifier matches NSFileProviderItemIdentifier.rootContainer.rawValue on macOS.
 	FPRootIdentifier = "NSFileProviderRootContainerItemIdentifier"
 
-	fpAPIPrefix          = "/_agentdrive/fp/v1/"
+	fpAPIPrefix          = "/_bayfs/fp/v1/"
 	fpDefaultPageSize    = 500
 	fpMaxPageSize        = 2000
 	fpMaxWorkingSetItems = 1000

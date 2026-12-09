@@ -9,8 +9,8 @@ import (
 )
 
 var defaultIgnorePatterns = []string{
-	".agentdrive",
-	".agentdriveignore",
+	".bayfs",
+	".bayfsignore",
 	".git",
 	".DS_Store",
 	"._*",
@@ -26,12 +26,12 @@ type IgnoreMatcher struct {
 	patterns []string
 }
 
-// LoadIgnoreMatcher loads built-in defaults plus optional .agentdriveignore rules.
+// LoadIgnoreMatcher loads built-in defaults plus optional .bayfsignore rules.
 func LoadIgnoreMatcher(rootDir string) *IgnoreMatcher {
 	m := &IgnoreMatcher{
 		patterns: append([]string(nil), defaultIgnorePatterns...),
 	}
-	f, err := os.Open(filepath.Join(rootDir, ".agentdriveignore"))
+	f, err := os.Open(filepath.Join(rootDir, ".bayfsignore"))
 	if err != nil {
 		return m
 	}

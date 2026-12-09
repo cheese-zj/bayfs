@@ -431,26 +431,26 @@ export interface AuthScanResult {
 }
 
 export function resolveBinaryPath(): string {
-  if (process.env.AGENTDRIVE_BIN && existsSync(process.env.AGENTDRIVE_BIN)) {
-    return process.env.AGENTDRIVE_BIN
+  if (process.env.BAYFS_BIN && existsSync(process.env.BAYFS_BIN)) {
+    return process.env.BAYFS_BIN
   }
-  // When running as compiled native `agentdrive-tui`, prefer sibling `agentdrive` beside `process.execPath`.
+  // When running as compiled native `bayfs-tui`, prefer sibling `bayfs` beside `process.execPath`.
   if (process.execPath) {
-    const siblingBin = join(dirname(process.execPath), "agentdrive")
+    const siblingBin = join(dirname(process.execPath), "bayfs")
     if (existsSync(siblingBin)) {
       return siblingBin
     }
   }
   try {
     const here = dirname(fileURLToPath(import.meta.url))
-    const localBin = resolve(here, "../../bin/agentdrive")
+    const localBin = resolve(here, "../../bin/bayfs")
     if (existsSync(localBin)) {
       return localBin
     }
   } catch {
     // ignore when import.meta.url is not a file URL
   }
-  return "agentdrive"
+  return "bayfs"
 }
 
 function cleanError(err: unknown): Error {
@@ -464,7 +464,7 @@ function parseJSONSafe<T>(raw: string): T {
   return JSON.parse(raw) as T
 }
 
-export class AgentDriveClient {
+export class BayFSClient {
   readonly bin: string
   env: NodeJS.ProcessEnv
   private readonly previewCache = new Map<string, ReadResult>()
@@ -882,7 +882,7 @@ export class AgentDriveClient {
         params: {
           protocolVersion: "2024-11-05",
           capabilities: {},
-          clientInfo: { name: "agentdrive-tui-probe", version: "0.2.0" },
+          clientInfo: { name: "bayfs-tui-probe", version: "0.2.0" },
         },
       })
       const listReq = JSON.stringify({
@@ -963,7 +963,7 @@ export class AgentDriveClient {
 
   async openLocalFileAsync(remoteTarget: string, fallbackName: string): Promise<DownloadResult> {
     const safeTag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
-    const dir = join(tmpdir(), "agentdrive-open", safeTag)
+    const dir = join(tmpdir(), "bayfs-open", safeTag)
     mkdirSync(dir, { recursive: true })
     const dest = fallbackName.trim() ? join(dir, basename(fallbackName.trim())) : dir
     const res = await this.downloadAsync(remoteTarget, dest)
@@ -988,7 +988,7 @@ export class AgentDriveClient {
     return this.execAsyncJSON<AuthClientEntry>(["auth", "setup", "--from", expandHome(fromPath), "--name", name])
   }
 
-  async seedDemoSandboxAsync(destDir: string, scenario: "hard" | "messy" = "hard"): Promise<{
+  async seedDemoSandboxAsync(destDir: string, scenario: "showcase" | "hard" | "messy" = "showcase"): Promise<{
     config_dir: string
     data_dir: string
     mock_dir: string
@@ -1006,7 +1006,7 @@ export interface LoginOptions {
 }
 
 /**
- * Supervises `agentdrive auth login <account> --mode <mode>` asynchronously so the TUI
+ * Supervises `bayfs auth login <account> --mode <mode>` asynchronously so the TUI
  * stays responsive with animated white spinners and live browser-callback logs.
  */
 export class LoginController {
@@ -1144,7 +1144,7 @@ export class MountController {
     all: true,
     native: false,
     addr: "127.0.0.1:8787",
-    mountPoint: join(homedir(), "Drives", "agentdrive"),
+    mountPoint: join(homedir(), "Drives", "bayfs"),
     readWrite: false,
     blockStorms: false,
   }
@@ -1198,7 +1198,7 @@ export class MountController {
     if (this.config.readWrite) args.push("--read-write")
     if (this.config.blockStorms) args.push("--block-storms")
 
-    this.pushLog(`Starting: agentdrive ${args.join(" ")}`)
+    this.pushLog(`Starting: bayfs ${args.join(" ")}`)
     const child = spawn(this.bin, args, { env: this.getEnv(), stdio: ["ignore", "pipe", "pipe"] })
     this.proc = child
 

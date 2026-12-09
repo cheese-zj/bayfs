@@ -15,7 +15,7 @@ import {
 } from "tui"
 import { PALETTE, whiteSpinner } from "../anim.ts"
 import {
-  type AgentDriveClient,
+  type BayFSClient,
   type AuditFileRef,
   type AuditReport,
   type CrossAccountFileRef,
@@ -110,7 +110,7 @@ function isMediaLike(mime: string, name: string): boolean {
   )
 }
 
-export function createFilterModal(client: AgentDriveClient, callbacks: FilterModalCallbacks): FilterModalController {
+export function createFilterModal(client: BayFSClient, callbacks: FilterModalCallbacks): FilterModalController {
   let openState = false
   let query = ""
   let remoteMode = false

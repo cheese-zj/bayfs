@@ -29,8 +29,8 @@ func touchFile(t *testing.T, path string, mode os.FileMode) {
 
 func TestLocateTUIEntrySymlinkToSiblingBinary(t *testing.T) {
 	root := evalTempDir(t)
-	realExe := filepath.Join(root, "cellar", "bin", "agentdrive")
-	realTUI := filepath.Join(root, "cellar", "bin", "agentdrive-tui")
+	realExe := filepath.Join(root, "cellar", "bin", "bayfs")
+	realTUI := filepath.Join(root, "cellar", "bin", "bayfs-tui")
 	touchFile(t, realExe, 0o755)
 	touchFile(t, realTUI, 0o755)
 
@@ -38,7 +38,7 @@ func TestLocateTUIEntrySymlinkToSiblingBinary(t *testing.T) {
 	if err := os.MkdirAll(linkDir, 0o755); err != nil {
 		t.Fatalf("mkdir linkDir: %v", err)
 	}
-	linkExe := filepath.Join(linkDir, "agentdrive")
+	linkExe := filepath.Join(linkDir, "bayfs")
 	if err := os.Symlink(realExe, linkExe); err != nil {
 		t.Fatalf("symlink: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestLocateTUIEntrySymlinkToSiblingBinary(t *testing.T) {
 
 func TestLocateTUIEntrySymlinkToDevEntrypoint(t *testing.T) {
 	root := evalTempDir(t)
-	repoExe := filepath.Join(root, "repo", "bin", "agentdrive")
+	repoExe := filepath.Join(root, "repo", "bin", "bayfs")
 	repoTS := filepath.Join(root, "repo", "tui", "src", "index.ts")
 	touchFile(t, repoExe, 0o755)
 	touchFile(t, repoTS, 0o644)
@@ -72,7 +72,7 @@ func TestLocateTUIEntrySymlinkToDevEntrypoint(t *testing.T) {
 	if err := os.MkdirAll(linkDir, 0o755); err != nil {
 		t.Fatalf("mkdir linkDir: %v", err)
 	}
-	linkExe := filepath.Join(linkDir, "agentdrive")
+	linkExe := filepath.Join(linkDir, "bayfs")
 	if err := os.Symlink(repoExe, linkExe); err != nil {
 		t.Fatalf("symlink: %v", err)
 	}
@@ -97,15 +97,15 @@ func TestLocateTUIEntrySymlinkToDevEntrypoint(t *testing.T) {
 
 func TestLocateTUIEntryLookPathFallback(t *testing.T) {
 	root := evalTempDir(t)
-	exe := filepath.Join(root, "isolated", "agentdrive")
-	pathTUI := filepath.Join(root, "path-bin", "agentdrive-tui")
+	exe := filepath.Join(root, "isolated", "bayfs")
+	pathTUI := filepath.Join(root, "path-bin", "bayfs-tui")
 	wdTS := filepath.Join(root, "wd", "tui", "src", "index.ts")
 	touchFile(t, exe, 0o755)
 	touchFile(t, pathTUI, 0o755)
 	touchFile(t, wdTS, 0o644)
 
 	lookPath := func(name string) (string, error) {
-		if name == "agentdrive-tui" {
+		if name == "bayfs-tui" {
 			return pathTUI, nil
 		}
 		return "", errors.New("not found")
@@ -125,9 +125,9 @@ func TestLocateTUIEntryLookPathFallback(t *testing.T) {
 
 func TestLocateTUIEntrySiblingBeatsLookPath(t *testing.T) {
 	root := evalTempDir(t)
-	exe := filepath.Join(root, "install", "agentdrive")
-	siblingTUI := filepath.Join(root, "install", "agentdrive-tui")
-	pathTUI := filepath.Join(root, "other", "agentdrive-tui")
+	exe := filepath.Join(root, "install", "bayfs")
+	siblingTUI := filepath.Join(root, "install", "bayfs-tui")
+	pathTUI := filepath.Join(root, "other", "bayfs-tui")
 	touchFile(t, exe, 0o755)
 	touchFile(t, siblingTUI, 0o755)
 	touchFile(t, pathTUI, 0o755)
@@ -147,8 +147,8 @@ func TestLocateTUIEntrySiblingBeatsLookPath(t *testing.T) {
 
 func TestLocateTUIEntryWorkingDirNativeBinary(t *testing.T) {
 	root := evalTempDir(t)
-	exe := filepath.Join(root, "go-build", "agentdrive")
-	wdTUI := filepath.Join(root, "wd", "bin", "agentdrive-tui")
+	exe := filepath.Join(root, "go-build", "bayfs")
+	wdTUI := filepath.Join(root, "wd", "bin", "bayfs-tui")
 	wdTS := filepath.Join(root, "wd", "tui", "src", "index.ts")
 	touchFile(t, exe, 0o755)
 	touchFile(t, wdTUI, 0o755)
@@ -169,7 +169,7 @@ func TestLocateTUIEntryWorkingDirNativeBinary(t *testing.T) {
 
 func TestLocateTUIEntryMissingError(t *testing.T) {
 	root := evalTempDir(t)
-	exe := filepath.Join(root, "empty-exe", "agentdrive")
+	exe := filepath.Join(root, "empty-exe", "bayfs")
 	touchFile(t, exe, 0o755)
 
 	noLookPath := func(string) (string, error) { return "", errors.New("not found") }

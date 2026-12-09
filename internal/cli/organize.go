@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/cheese-zj/agentdrive/internal/organize"
+	"github.com/cheese-zj/bayfs/internal/organize"
 	"github.com/spf13/cobra"
 )
 
@@ -327,7 +327,7 @@ func newPlanCmd(st *rootState) *cobra.Command {
 		Short: "Validate, apply, and roll back declarative Drive reorganisation plans",
 		Long: `Validate, apply, and roll back declarative JSON reorganisation plans.
 
-Run 'agentdrive plan schema' to print the exact strict JSON schema and example.
+Run 'bayfs plan schema' to print the exact strict JSON schema and example.
 Allowed ops:
   - mkdir              { "op": "mkdir", "path": "/Finance/2026", "reason": "..." }
   - move               { "op": "move", "file_id": "...", "to_folder": "/Finance/2026", "rename": "new.pdf", "reason": "..." }
@@ -444,7 +444,7 @@ Allowed ops:
 				}
 				if res.JournalPath != "" {
 					fmt.Fprintf(cmd.OutOrStdout(), "\nSaved rollback journal: %s\n", res.JournalPath)
-					fmt.Fprintf(cmd.OutOrStdout(), "Undo anytime with: agentdrive plan rollback %s\n", res.JournalPath)
+					fmt.Fprintf(cmd.OutOrStdout(), "Undo anytime with: bayfs plan rollback %s\n", res.JournalPath)
 				}
 			}
 			return err

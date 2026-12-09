@@ -15,11 +15,11 @@ import (
 const (
 	CurrentVersion = 1
 
-	EnvConfigDir = "AGENTDRIVE_CONFIG_DIR"
-	EnvDataDir   = "AGENTDRIVE_DATA_DIR"
-	EnvCacheDir  = "AGENTDRIVE_CACHE_DIR"
+	EnvConfigDir = "BAYFS_CONFIG_DIR"
+	EnvDataDir   = "BAYFS_DATA_DIR"
+	EnvCacheDir  = "BAYFS_CACHE_DIR"
 
-	DefaultRootFolderName = "AgentDrive"
+	DefaultRootFolderName = "BayFS"
 )
 
 // ScopeMode controls which Google Drive OAuth scope an account requests.
@@ -72,7 +72,7 @@ type Config struct {
 	Accounts       map[string]Account     `json:"accounts"`
 }
 
-// Paths holds resolved XDG/override directories for agentdrive.
+// Paths holds resolved XDG/override directories for bayfs.
 type Paths struct {
 	ConfigDir string
 	DataDir   string
@@ -91,29 +91,29 @@ func DefaultPaths() (Paths, error) {
 	cfgDir := strings.TrimSpace(os.Getenv(EnvConfigDir))
 	if cfgDir == "" {
 		if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
-			cfgDir = filepath.Join(xdg, "agentdrive")
+			cfgDir = filepath.Join(xdg, "bayfs")
 		} else {
-			cfgDir = filepath.Join(home, ".config", "agentdrive")
+			cfgDir = filepath.Join(home, ".config", "bayfs")
 		}
 	}
 
 	dataDir := strings.TrimSpace(os.Getenv(EnvDataDir))
 	if dataDir == "" {
 		if xdg := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); xdg != "" {
-			dataDir = filepath.Join(xdg, "agentdrive")
+			dataDir = filepath.Join(xdg, "bayfs")
 		} else {
-			dataDir = filepath.Join(home, ".local", "share", "agentdrive")
+			dataDir = filepath.Join(home, ".local", "share", "bayfs")
 		}
 	}
 
 	cacheDir := strings.TrimSpace(os.Getenv(EnvCacheDir))
 	if cacheDir == "" {
 		if xdg := strings.TrimSpace(os.Getenv("XDG_CACHE_HOME")); xdg != "" {
-			cacheDir = filepath.Join(xdg, "agentdrive")
+			cacheDir = filepath.Join(xdg, "bayfs")
 		} else if userCache, err := os.UserCacheDir(); err == nil && userCache != "" {
-			cacheDir = filepath.Join(userCache, "agentdrive")
+			cacheDir = filepath.Join(userCache, "bayfs")
 		} else {
-			cacheDir = filepath.Join(home, ".cache", "agentdrive")
+			cacheDir = filepath.Join(home, ".cache", "bayfs")
 		}
 	}
 
@@ -309,11 +309,11 @@ func (c *Config) ResolveAccount(name string) (Account, error) {
 				return acct, nil
 			}
 		}
-		return Account{}, errors.New("no account specified and no default account configured; run `agentdrive auth login <name>`")
+		return Account{}, errors.New("no account specified and no default account configured; run `bayfs auth login <name>`")
 	}
 	acct, ok := c.Accounts[name]
 	if !ok {
-		return Account{}, fmt.Errorf("account %q not found; run `agentdrive accounts` to see configured accounts", name)
+		return Account{}, fmt.Errorf("account %q not found; run `bayfs accounts` to see configured accounts", name)
 	}
 	return acct, nil
 }
@@ -330,11 +330,11 @@ func (c *Config) ResolveClient(name string) (ClientEntry, error) {
 				return cl, nil
 			}
 		}
-		return ClientEntry{}, errors.New("no OAuth client configured; run `agentdrive auth setup` first")
+		return ClientEntry{}, errors.New("no OAuth client configured; run `bayfs auth setup` first")
 	}
 	cl, ok := c.Clients[name]
 	if !ok {
-		return ClientEntry{}, fmt.Errorf("OAuth client %q not found; run `agentdrive auth setup`", name)
+		return ClientEntry{}, fmt.Errorf("OAuth client %q not found; run `bayfs auth setup`", name)
 	}
 	return cl, nil
 }

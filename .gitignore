@@ -1,12 +1,12 @@
 # Binaries
-/agentdrive
+/bayfs
 /bin/
 *.exe
 *.test
 *.out
 
 # Local config, tokens, and workspaces
-.agentdrive/
+.bayfs/
 client_secret*.json
 *.db
 *.db-wal
@@ -21,7 +21,9 @@ client_secret*.json
 # TUI dependencies
 tui/node_modules/
 
-# Mirrored site media and installer (copied in GitHub Pages workflow)
+# Mirrored site media and built static bundle (Cloudflare Pages / local preview)
+dist/
+dist-site/
 site/assets/
 site/install.sh
 
