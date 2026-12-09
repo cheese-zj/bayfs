@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>agentdrive: Safe Google Drive MCP Server, CLI, and TUI</title>
-  <meta name="description" content="Open-source Google Drive MCP server with 18 stdio tools, a local SQLite index, drive.file isolation, 1-click rollback, macOS and Linux mounts, and a built-in terminal UI.">
+  <meta name="description" content="Open-source Google Drive MCP server with local SQLite search, folder isolation, 1-click rollback, desktop mounts, and a built-in terminal UI for macOS and Linux.">
   <meta name="theme-color" content="#050505">
   <link rel="canonical" href="https://cheese-zj.github.io/agentdrive/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23050505'/%3E%3Crect x='2' y='2' width='28' height='28' rx='4' fill='none' stroke='%23333333' stroke-width='1.5'/%3E%3Cpath d='M9 22L16 9l7 13H9z' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='18' r='1.75' fill='%2352a8ff'/%3E%3C/svg%3E">
@@ -14,16 +14,16 @@
   <meta property="og:site_name" content="agentdrive">
   <meta property="og:url" content="https://cheese-zj.github.io/agentdrive/">
   <meta property="og:title" content="agentdrive: Safe Google Drive MCP Server, CLI, and TUI">
-  <meta property="og:description" content="18 stdio MCP tools, local SQLite metadata index, drive.file isolation, Git-like workspaces, 1-click rollback organiser, and macOS/Linux mounts.">
+  <meta property="og:description" content="Connect your 2–30 TB Google Drive to Claude Code, Cursor, or Codex with local SQLite search, folder isolation, and 1-click undo.">
   <meta property="og:image" content="https://cheese-zj.github.io/agentdrive/assets/og-card.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="agentdrive terminal interface showing Google Drive MCP tools, local SQLite index, and storage treemap">
+  <meta property="og:image:alt" content="agentdrive terminal interface showing Google Drive explorer and storage treemap">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="agentdrive: Safe Google Drive MCP Server, CLI, and TUI">
-  <meta name="twitter:description" content="18 stdio MCP tools, local SQLite index, drive.file isolation, 1-click rollback, and macOS/Linux WebDAV and File Provider mounts.">
+  <meta name="twitter:description" content="Connect your 2–30 TB Google Drive to Claude Code, Cursor, or Codex with local SQLite search, folder isolation, and 1-click undo.">
   <meta name="twitter:image" content="https://cheese-zj.github.io/agentdrive/assets/og-card.png">
 
   <!-- Fonts -->
@@ -40,12 +40,11 @@
     "@type": "SoftwareApplication",
     "name": "agentdrive",
     "alternateName": "agentdrive Google Drive MCP Server",
-    "description": "Open-source Google Drive MCP server with 18 stdio tools, a local SQLite metadata index, Git-like workspace sync, declarative Drive organiser with 1-click rollback, macOS and Linux mounts, and an interactive terminal UI.",
+    "description": "Open-source Google Drive MCP server with 18 tools, a local SQLite index, folder isolation, 1-click rollback, desktop mounts, and a built-in terminal UI.",
     "url": "https://cheese-zj.github.io/agentdrive/",
     "codeRepository": "https://github.com/cheese-zj/agentdrive",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "macOS, Linux",
-    "softwareRequirements": "macOS or Linux (optional Node.js 24+ for TUI)",
     "programmingLanguage": ["Go", "TypeScript"],
     "license": "https://opensource.org/licenses/MIT",
     "offers": {
@@ -71,9 +70,8 @@
       </a>
 
       <nav class="nav" aria-label="Primary">
-        <a href="#why-mcp">Comparison</a>
+        <a href="#why-mcp">Compare</a>
         <a href="#install">Quickstart</a>
-        <a href="#mcp-tools">MCP Tools</a>
         <a href="#safety">Safety</a>
       </nav>
 
@@ -97,7 +95,7 @@
         <div class="hero-copy">
           <h1>The Google Drive MCP server the archived official one should have been.</h1>
           <p class="hero-lead">
-            Put 2 TB to 30 TB of Google Drive storage to work for AI agents with 18 stdio MCP tools, a local SQLite index, and a built-in terminal UI. Accounts stay isolated inside an app-created <code>AgentDrive/</code> folder by default (<code>drive.file</code>), with dry-run plans and atomic 1-click rollback.
+            Connect your 2–30 TB Google Drive to Claude Code, Cursor, or Codex. Fast local search, folder isolation, desktop mounts, and 1-click undo.
           </p>
 
           <div class="hero-actions">
@@ -114,35 +112,26 @@
               </button>
             </div>
 
-            <p class="install-alt">
-              Prebuilt binaries for macOS &amp; Linux (arm64, amd64).<br>
-              Or with Go 1.26+: <code>go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest</code>
-            </p>
-
-            <div class="hero-btn-row">
-              <button type="button" class="btn btn-primary" id="jump-offline-demo">
-                Try 10s offline demo
-              </button>
-              <a
-                class="btn btn-ghost"
-                href="https://github.com/cheese-zj/agentdrive"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                View on GitHub
-              </a>
+            <div class="hero-subrow">
+              <div class="hero-btn-row">
+                <button type="button" class="btn btn-primary" id="jump-offline-demo">
+                  Try offline demo
+                </button>
+                <a
+                  class="btn btn-ghost"
+                  href="https://github.com/cheese-zj/agentdrive"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  View on GitHub
+                </a>
+              </div>
+              <p class="install-meta">macOS &amp; Linux · MIT · No Go or Node.js required</p>
             </div>
           </div>
-
-          <ul class="hero-facts" aria-label="Key capabilities">
-            <li><span class="fact-num">18</span> stdio MCP tools</li>
-            <li><span class="fact-num">macOS + Linux</span> static binaries</li>
-            <li><span class="fact-num">drive.file</span> folder sandbox</li>
-            <li><span class="fact-num">1-click</span> atomic rollback</li>
-          </ul>
         </div>
 
-        <!-- Hero Terminal Showcase -->
+        <!-- Product Showcase -->
         <div class="showcase-shell" id="tui-showcase">
           <div class="showcase-tabs" role="tablist" aria-label="agentdrive terminal views">
             <button
@@ -153,21 +142,8 @@
               aria-selected="true"
               aria-controls="panel-explorer"
               data-showcase="explorer"
-              data-title="agentdrive tui · explorer"
             >
               Explorer
-            </button>
-            <button
-              type="button"
-              class="showcase-tab"
-              role="tab"
-              id="tab-onboarding"
-              aria-selected="false"
-              aria-controls="panel-onboarding"
-              data-showcase="onboarding"
-              data-title="agentdrive tui · setup wizard"
-            >
-              Setup Wizard
             </button>
             <button
               type="button"
@@ -177,9 +153,8 @@
               aria-selected="false"
               aria-controls="panel-treemap"
               data-showcase="treemap"
-              data-title="agentdrive tui · storage treemap"
             >
-              Storage Treemap
+              Treemap
             </button>
             <button
               type="button"
@@ -189,21 +164,19 @@
               aria-selected="false"
               aria-controls="panel-dedupe"
               data-showcase="dedupe"
-              data-title="agentdrive tui · dedupe &amp; rollback"
             >
-              1-Click Dedupe
+              Dedupe
             </button>
             <button
               type="button"
               class="showcase-tab"
               role="tab"
-              id="tab-mount"
+              id="tab-onboarding"
               aria-selected="false"
-              aria-controls="panel-mount"
-              data-showcase="mount"
-              data-title="agentdrive tui · mount &amp; sync"
+              aria-controls="panel-onboarding"
+              data-showcase="onboarding"
             >
-              Mount &amp; Sync
+              Setup
             </button>
             <button
               type="button"
@@ -213,7 +186,6 @@
               aria-selected="false"
               aria-controls="panel-reel"
               data-showcase="reel"
-              data-title="agentdrive tui · walkthrough video"
             >
               Video
             </button>
@@ -224,36 +196,16 @@
               <div class="media-frame">
                 <img
                   src="assets/screenshot-explorer.png"
-                  alt="agentdrive terminal file browser showing multi-account Drive tree and live Google Doc Markdown preview"
+                  alt="agentdrive terminal browser showing multiple Google Drive accounts and live Markdown preview"
                   width="1440"
                   height="810"
                 >
                 <div class="media-fallback" hidden>
                   <p class="media-fallback-title">Screenshot unavailable</p>
-                  <code>site/assets/screenshot-explorer.png</code>
                 </div>
               </div>
               <p class="showcase-caption">
-                Multi-account explorer backed by local SQLite metadata with live Google Doc Markdown and Sheet CSV previews.
-              </p>
-            </div>
-
-            <div class="showcase-panel" role="tabpanel" id="panel-onboarding" aria-labelledby="tab-onboarding" hidden>
-              <div class="media-frame">
-                <img
-                  src="assets/screenshot-onboarding.png"
-                  alt="agentdrive guided setup wizard scanning ~/Downloads for Google OAuth client JSON"
-                  width="1440"
-                  height="810"
-                  loading="lazy"
-                >
-                <div class="media-fallback" hidden>
-                  <p class="media-fallback-title">Screenshot unavailable</p>
-                  <code>site/assets/screenshot-onboarding.png</code>
-                </div>
-              </div>
-              <p class="showcase-caption">
-                Guided setup wizard: scans <code>~/Downloads</code> for your OAuth client JSON and connects multiple Google accounts under one private client.
+                Browse multiple Google Drive accounts locally with live Google Doc and CSV previews.
               </p>
             </div>
 
@@ -261,18 +213,17 @@
               <div class="media-frame">
                 <img
                   src="assets/screenshot-treemap.png"
-                  alt="agentdrive storage treemap visualising large files across Google Drive"
+                  alt="agentdrive storage treemap highlighting large videos and duplicates"
                   width="1440"
                   height="810"
                   loading="lazy"
                 >
                 <div class="media-fallback" hidden>
                   <p class="media-fallback-title">Screenshot unavailable</p>
-                  <code>site/assets/screenshot-treemap.png</code>
                 </div>
               </div>
               <p class="showcase-caption">
-                Storage treemap computed from local SQLite metadata to spot large videos and duplicate clutter without downloading files.
+                Spot large files and exact duplicates visually without downloading anything.
               </p>
             </div>
 
@@ -280,37 +231,35 @@
               <div class="media-frame">
                 <img
                   src="assets/screenshot-dedupe.png"
-                  alt="agentdrive deduplication review, cleanup plan validation, and rollback studio"
+                  alt="agentdrive duplicate cleanup review and 1-click rollback studio"
                   width="1440"
                   height="810"
                   loading="lazy"
                 >
                 <div class="media-fallback" hidden>
                   <p class="media-fallback-title">Screenshot unavailable</p>
-                  <code>site/assets/screenshot-dedupe.png</code>
                 </div>
               </div>
               <p class="showcase-caption">
-                1-click deduplication and plan studio: review exact MD5 duplicates, dry-run a cleanup plan, or undo from the rollback journal.
+                Review duplicates, dry-run a cleanup plan, and undo every change in one click.
               </p>
             </div>
 
-            <div class="showcase-panel" role="tabpanel" id="panel-mount" aria-labelledby="tab-mount" hidden>
+            <div class="showcase-panel" role="tabpanel" id="panel-onboarding" aria-labelledby="tab-onboarding" hidden>
               <div class="media-frame">
                 <img
-                  src="assets/screenshot-mount.png"
-                  alt="agentdrive mount controller and Git-like local workspace diff view"
+                  src="assets/screenshot-onboarding.png"
+                  alt="agentdrive guided Google OAuth setup wizard scanning Downloads"
                   width="1440"
                   height="810"
                   loading="lazy"
                 >
                 <div class="media-fallback" hidden>
                   <p class="media-fallback-title">Screenshot unavailable</p>
-                  <code>site/assets/screenshot-mount.png</code>
                 </div>
               </div>
               <p class="showcase-caption">
-                Mount controller and workspace sync: start local Drive mounts and inspect Git-style diffs before pushing changes.
+                One private OAuth client connects all your personal and work accounts via a guided wizard.
               </p>
             </div>
 
@@ -329,49 +278,24 @@
                 </video>
                 <div class="media-fallback" hidden>
                   <p class="media-fallback-title">Video unavailable</p>
-                  <code>site/assets/showcase.mp4</code>
-                  <p>Run <code>agentdrive demo seed /tmp/agentdrive-demo --scenario hard &amp;&amp; agentdrive tui</code> locally to inspect live.</p>
                 </div>
               </div>
               <p class="showcase-caption">
-                Recorded terminal walkthrough covering setup detection, local indexing, storage treemap, deduplication, and rollback.
+                24-second walkthrough: setup, local search, storage treemap, deduplication, and undo.
               </p>
             </div>
           </div>
         </div>
-
-        <!-- Two Primary User Surfaces -->
-        <div class="surface-grid">
-          <article class="surface-card">
-            <div class="surface-header">
-              <h3>Built-in terminal UI</h3>
-              <code>agentdrive tui</code>
-            </div>
-            <p>
-              Guided setup wizard with live <code>~/Downloads</code> detection, multi-account file browser with Markdown preview, storage treemap, 1-click deduplication, search, and a fuzzy <code>Ctrl+K</code> command palette.
-            </p>
-          </article>
-
-          <article class="surface-card">
-            <div class="surface-header">
-              <h3>macOS &amp; Linux mounts</h3>
-              <code>agentdrive mount</code>
-            </div>
-            <p>
-              Mount in macOS Finder (<code>--native</code> File Provider or loopback WebDAV) or on Linux via GVfs (<code>gio mount</code>) and <code>davfs2</code>. Defaults to read-only with local caching and automatic Docs export.
-            </p>
-          </article>
-        </div>
       </div>
     </section>
 
-    <!-- Comparison Matrix -->
+    <!-- Comparison -->
     <section class="section" id="why-mcp">
       <div class="container">
         <div class="section-head">
           <h2>Why not the official Google Drive MCP?</h2>
           <p class="section-desc">
-            The archived reference server is read-only, Google's hosted preview targets Workspace domains, and raw file mounts trigger search storms and unrecoverable deletes.
+            The reference server is archived and read-only. Google's hosted preview targets enterprise Workspace, and raw mounts trigger slow scans and risky deletes.
           </p>
         </div>
 
@@ -379,55 +303,48 @@
           <table class="matrix">
             <thead>
               <tr>
-                <th scope="col" class="col-feature">Capability</th>
+                <th scope="col" class="col-feature"></th>
                 <th scope="col" class="col-highlight">agentdrive</th>
-                <th scope="col"><code>@modelcontextprotocol/<wbr>server-gdrive</code></th>
-                <th scope="col">Google Preview MCP</th>
-                <th scope="col"><code>rclone</code> / Drive Desktop</th>
+                <th scope="col">Archived MCP</th>
+                <th scope="col">Google Preview</th>
+                <th scope="col">rclone / Desktop</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <th scope="row">Status</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Active CLI, MCP &amp; TUI</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Archived, read-only repo</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Hosted Workspace preview only</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Active mount, no MCP server</td>
+                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Active (MIT)</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Archived</td>
+                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Workspace preview</td>
+                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Active, no MCP</td>
               </tr>
               <tr>
                 <th scope="row">MCP tools</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>18 local stdio MCP tools</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Basic search and read only</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>8 remote HTTP tools</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>None (shell commands only)</td>
+                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>18 read &amp; write tools</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Read-only</td>
+                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>8 remote tools</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>None</td>
               </tr>
               <tr>
-                <th scope="row">Search &amp; index speed</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Local SQLite index, instant queries</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Live API call per request</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Live API call per request</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Scans trigger download storms</td>
+                <th scope="row">Search</th>
+                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Instant local index</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Live API per call</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Live API per call</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Slow network scans</td>
               </tr>
               <tr>
-                <th scope="row">Write safety &amp; undo</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Dry-run plans, atomic rollback, trash-only</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Read-only, no write support</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Direct writes, no rollback journal</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Live deletes, no dry-run</td>
+                <th scope="row">Safety &amp; undo</th>
+                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Sandbox + 1-click undo</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Read-only</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Direct writes</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Direct deletes</td>
               </tr>
               <tr>
-                <th scope="row">Isolation &amp; accounts</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>App folder sandbox, unlimited accounts</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Full Drive read, single account</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Admin IAM, single account</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Exposes full mounted hierarchy</td>
-              </tr>
-              <tr>
-                <th scope="row">Terminal UI &amp; mount</th>
-                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Setup wizard, treemap, WebDAV &amp; Finder</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Manual JSON setup only</td>
-                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Cloud console setup only</td>
-                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>CLI or kernel-extension mount</td>
+                <th scope="row">Accounts &amp; UI</th>
+                <td class="col-highlight"><span class="cell-mark mark-good" aria-hidden="true">✓</span>Multi-account, TUI &amp; mount</td>
+                <td><span class="cell-mark mark-bad" aria-hidden="true">✕</span>Single account</td>
+                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Single account</td>
+                <td><span class="cell-mark mark-warn" aria-hidden="true">~</span>Mount only</td>
               </tr>
             </tbody>
           </table>
@@ -435,13 +352,13 @@
       </div>
     </section>
 
-    <!-- Quickstart Config Switcher -->
+    <!-- Quickstart -->
     <section class="section" id="install">
       <div class="container">
         <div class="section-head">
-          <h2>Connect your AI agent in 60 seconds</h2>
+          <h2>Connect in a minute</h2>
           <p class="section-desc">
-            Install the static binary on macOS or Linux, or try the offline multi-account sandbox before setting up OAuth.
+            Install once on macOS or Linux, then register <code>agentdrive mcp</code> in your coding agent.
           </p>
         </div>
 
@@ -479,18 +396,7 @@
                 aria-controls="cfg-panel-codex"
                 data-config="codex"
               >
-                Codex CLI
-              </button>
-              <button
-                type="button"
-                class="config-tab"
-                role="tab"
-                id="cfg-tab-source"
-                aria-selected="false"
-                aria-controls="cfg-panel-source"
-                data-config="source"
-              >
-                Go / Source
+                Codex
               </button>
               <button
                 type="button"
@@ -501,7 +407,7 @@
                 aria-controls="cfg-panel-demo"
                 data-config="demo"
               >
-                10s Offline Demo
+                Offline Demo
               </button>
             </div>
 
@@ -511,7 +417,7 @@
               id="config-copy-btn"
               data-copy-target="code-claude"
             >
-              <span class="copy-label">Copy snippet</span>
+              <span class="copy-label">Copy</span>
             </button>
           </div>
 
@@ -519,11 +425,9 @@
             <div class="config-panel is-active" role="tabpanel" id="cfg-panel-claude" aria-labelledby="cfg-tab-claude">
               <pre><code id="code-claude">curl -fsSL https://cheese-zj.github.io/agentdrive/install.sh | sh
 claude mcp add agentdrive -- agentdrive mcp
-
-# Optional: install the core &amp; organiser agent skills
-npx skills add cheese-zj/agentdrive</code></pre>
+agentdrive tui --setup</code></pre>
               <p class="config-note">
-                Registers all 18 MCP tools in Claude Code. Run <code>agentdrive auth setup</code> and <code>agentdrive auth login personal</code> when ready to connect Google Drive.
+                Installs the CLI, MCP server, and terminal UI, then launches the guided Google sign-in wizard.
               </p>
             </div>
 
@@ -537,206 +441,111 @@ npx skills add cheese-zj/agentdrive</code></pre>
   }
 }</code></pre>
               <p class="config-note">
-                Add to <code>~/.cursor/mcp.json</code> or <code>claude_desktop_config.json</code>. Ensure <code>agentdrive</code> is on your <code>$PATH</code> or use its full path.
+                Add to <code>~/.cursor/mcp.json</code> or <code>claude_desktop_config.json</code>.
               </p>
             </div>
 
             <div class="config-panel" role="tabpanel" id="cfg-panel-codex" aria-labelledby="cfg-tab-codex" hidden>
-              <pre><code id="code-codex"># ~/.codex/config.toml
-[mcp_servers.agentdrive]
+              <pre><code id="code-codex">[mcp_servers.agentdrive]
 command = "agentdrive"
 args = ["mcp"]</code></pre>
               <p class="config-note">
-                Runs over stdio with zero background daemons. Pair with <code>skills/agentdrive/SKILL.md</code> and <code>skills/agentdrive-organizer/SKILL.md</code>.
-              </p>
-            </div>
-
-            <div class="config-panel" role="tabpanel" id="cfg-panel-source" aria-labelledby="cfg-tab-source" hidden>
-              <pre><code id="code-source">go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest
-
-# Optional: clone for the interactive terminal UI (requires Node 24+)
-git clone https://github.com/cheese-zj/agentdrive.git
-cd agentdrive &amp;&amp; make build &amp;&amp; npm --prefix tui install</code></pre>
-              <p class="config-note">
-                Requires Go 1.26+. The standalone CLI and MCP server have zero CGo or Node runtime dependencies.
+                Add to <code>~/.codex/config.toml</code>. Works over stdio with no background daemon.
               </p>
             </div>
 
             <div class="config-panel" role="tabpanel" id="cfg-panel-demo" aria-labelledby="cfg-tab-demo" hidden>
               <pre><code id="code-demo">D=/tmp/agentdrive-demo &amp;&amp; agentdrive demo seed "$D" --scenario hard
 export AGENTDRIVE_CONFIG_DIR="$D/config" AGENTDRIVE_DATA_DIR="$D/data" AGENTDRIVE_MOCK_DIR="$D/mock"
-agentdrive audit personal:/ &amp;&amp; agentdrive tree personal:/
 agentdrive tui</code></pre>
               <p class="config-note">
-                Zero OAuth, zero network calls. Seeds a 23-item multi-account Drive sandbox with a 420 MB duplicate video, receipts, colliding filenames, and empty folders.
+                Seeds a local multi-account sandbox with zero OAuth or network calls.
               </p>
             </div>
           </div>
         </div>
+
+        <p class="install-alt">
+          Prefer Go? <code>go install github.com/cheese-zj/agentdrive/cmd/agentdrive@latest</code>
+        </p>
       </div>
     </section>
 
-    <!-- 18 MCP Tools Grouped Reference -->
-    <section class="section" id="mcp-tools">
-      <div class="container">
-        <div class="section-head">
-          <h2>18 MCP tools over stdio</h2>
-          <p class="section-desc">
-            Every tool accepts <code>&lt;account&gt;:/path</code> or <code>&lt;account&gt;:id:&lt;file_id&gt;</code> targets and returns structured JSON.
-          </p>
-        </div>
-
-        <div class="tool-groups">
-          <section class="tool-group" aria-labelledby="grp-read">
-            <div class="tool-group-head">
-              <h3 id="grp-read">Read &amp; Index</h3>
-              <span class="tool-count">7 tools</span>
-            </div>
-            <dl class="tool-list">
-              <div class="tool-row">
-                <dt><code>drive_accounts</code></dt>
-                <dd>List accounts, isolation modes, and quota</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_sync</code></dt>
-                <dd>Sync remote changes into SQLite index</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_ls</code></dt>
-                <dd>List folder contents from SQLite</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_tree</code></dt>
-                <dd>Return recursive directory tree locally</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_stat</code></dt>
-                <dd>Inspect ID, MIME type, size, and MD5</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_search</code></dt>
-                <dd>Run Drive full-text or local name search</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_read</code></dt>
-                <dd>Read text or exported Docs with byte caps</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section class="tool-group" aria-labelledby="grp-write">
-            <div class="tool-group-head">
-              <h3 id="grp-write">Write &amp; Safety</h3>
-              <span class="tool-count">3 tools</span>
-            </div>
-            <dl class="tool-list">
-              <div class="tool-row">
-                <dt><code>drive_mkdir</code></dt>
-                <dd>Create folder paths on writable accounts</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_upload</code></dt>
-                <dd>Upload a local file to a target folder</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_trash</code></dt>
-                <dd>Move items to Drive Trash (reversible)</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section class="tool-group" aria-labelledby="grp-workspace">
-            <div class="tool-group-head">
-              <h3 id="grp-workspace">Workspaces</h3>
-              <span class="tool-count">4 tools</span>
-            </div>
-            <dl class="tool-list">
-              <div class="tool-row">
-                <dt><code>drive_workspace_pull</code></dt>
-                <dd>Materialise filtered files locally (250 MB cap)</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_workspace_status</code></dt>
-                <dd>Report local edits and remote conflicts</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_workspace_diff</code></dt>
-                <dd>Show offline diffs against pulled baselines</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_workspace_push</code></dt>
-                <dd>Push changes with dry-run and MD5 checks</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section class="tool-group" aria-labelledby="grp-organise">
-            <div class="tool-group-head">
-              <h3 id="grp-organise">Organise &amp; Rollback</h3>
-              <span class="tool-count">4 tools</span>
-            </div>
-            <dl class="tool-list">
-              <div class="tool-row">
-                <dt><code>drive_audit</code></dt>
-                <dd>Spot duplicates, collisions, and empty folders</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_plan_validate</code></dt>
-                <dd>Verify reorganisation plans offline</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_plan_apply</code></dt>
-                <dd>Dry-run or apply with a rollback journal</dd>
-              </div>
-              <div class="tool-row">
-                <dt><code>drive_plan_rollback</code></dt>
-                <dd>Undo an applied plan from its journal</dd>
-              </div>
-            </dl>
-          </section>
-        </div>
-      </div>
-    </section>
-
-    <!-- Safety Boundaries -->
+    <!-- Safety & Capabilities -->
     <section class="section" id="safety">
       <div class="container">
         <div class="section-head">
-          <h2>Built-in safety boundaries</h2>
+          <h2>Safe by default</h2>
           <p class="section-desc">
-            Designed so autonomous agents cannot wipe personal files, bypass scopes, or leave partial edits behind.
+            Built so autonomous agents cannot wipe personal files, stall on search storms, or leave broken edits behind.
           </p>
         </div>
 
         <div class="invariants-grid">
           <article class="invariant-card">
-            <h3>Sandboxed by default (<code>drive.file</code>)</h3>
+            <h3>Isolated folder sandbox</h3>
             <p>
-              New accounts start rooted strictly inside an app-created <code>AgentDrive/</code> folder. Existing personal files remain invisible unless you explicitly connect an account in <code>readonly</code> or <code>full</code> mode.
+              New accounts only see an app-created <code>AgentDrive/</code> folder. Existing personal files stay untouched unless you opt in.
             </p>
           </article>
 
           <article class="invariant-card">
-            <h3>Local write gate and trash-only deletes</h3>
+            <h3>Trash-only &amp; 1-click undo</h3>
             <p>
-              Every mutating command checks local read-write policy before touching the network. Deletions move items to Google Drive Trash and never permanently erase files.
+              Deletes always move files to Google Drive Trash. Bulk cleanups preview with dry-run first and write a rollback journal.
             </p>
           </article>
 
           <article class="invariant-card">
-            <h3>Strict plans and atomic rollback</h3>
+            <h3>Instant local search</h3>
             <p>
-              Drive reorganisations compile to a validated plan file checked offline against SQLite state, previewed with <code>--dry-run</code>, and recorded in a journal for 1-click undo.
+              Directory trees and audits query a local SQLite index in milliseconds, avoiding slow recursive scans over cloud files.
             </p>
           </article>
 
           <article class="invariant-card">
-            <h3>Conflict checks and size limits</h3>
+            <h3>Desktop mounts included</h3>
             <p>
-              Workspace pushes verify remote MD5 hashes and timestamps before overwriting. Pulls enforce a 250 MB per-file cap, text reads cap at 64 KB, and OS junk files are ignored automatically.
+              Browse Drives in macOS Finder or Linux file managers read-only by default, with local caching and automatic Docs export.
             </p>
           </article>
         </div>
+
+        <!-- Optional expandable full MCP tool reference -->
+        <details class="tools-disclosure" id="mcp-tools">
+          <summary>
+            <span>Browse all 18 MCP tools</span>
+            <span class="disclosure-hint">Read · Write · Workspaces · Organise</span>
+          </summary>
+
+          <div class="tool-groups">
+            <div class="tool-group">
+              <h3>Read &amp; Index</h3>
+              <dl class="tool-list">
+                <div class="tool-row"><dt><code>drive_accounts</code></dt><dd>List accounts, modes, and quota</dd></div>
+                <div class="tool-row"><dt><code>drive_sync</code></dt><dd>Sync remote changes into SQLite</dd></div>
+                <div class="tool-row"><dt><code>drive_ls</code></dt><dd>List folder contents locally</dd></div>
+                <div class="tool-row"><dt><code>drive_tree</code></dt><dd>Return full directory tree locally</dd></div>
+                <div class="tool-row"><dt><code>drive_stat</code></dt><dd>Inspect ID, MIME type, size, and MD5</dd></div>
+                <div class="tool-row"><dt><code>drive_search</code></dt><dd>Full-text Drive or local name search</dd></div>
+                <div class="tool-row"><dt><code>drive_read</code></dt><dd>Bounded text and exported Docs reads</dd></div>
+              </dl>
+            </div>
+
+            <div class="tool-group">
+              <h3>Write, Workspaces &amp; Organise</h3>
+              <dl class="tool-list">
+                <div class="tool-row"><dt><code>drive_mkdir</code> / <code>drive_upload</code></dt><dd>Create folders and upload files</dd></div>
+                <div class="tool-row"><dt><code>drive_trash</code></dt><dd>Move items to Trash (reversible)</dd></div>
+                <div class="tool-row"><dt><code>drive_workspace_pull</code></dt><dd>Pull filtered files locally</dd></div>
+                <div class="tool-row"><dt><code>drive_workspace_status</code> / <code>diff</code></dt><dd>Inspect local edits and conflicts</dd></div>
+                <div class="tool-row"><dt><code>drive_workspace_push</code></dt><dd>Push with dry-run and MD5 checks</dd></div>
+                <div class="tool-row"><dt><code>drive_audit</code></dt><dd>Find duplicates, clutter, and empty folders</dd></div>
+                <div class="tool-row"><dt><code>drive_plan_validate</code> / <code>apply</code> / <code>rollback</code></dt><dd>Validate, dry-run, apply, or undo plans</dd></div>
+              </dl>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
   </main>
@@ -745,14 +554,13 @@ agentdrive tui</code></pre>
     <div class="container footer-inner">
       <div class="footer-brand">
         <span class="wordmark">agentdrive</span>
-        <p>Single Go binary · macOS &amp; Linux · MIT License</p>
+        <p>macOS &amp; Linux · MIT licence</p>
       </div>
-      <nav class="footer-links" aria-label="Documentation and project links">
+      <nav class="footer-links" aria-label="Project links">
         <a href="https://github.com/cheese-zj/agentdrive" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="install.sh">install.sh</a>
-        <a href="https://github.com/cheese-zj/agentdrive/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">ARCHITECTURE.md</a>
-        <a href="https://github.com/cheese-zj/agentdrive/blob/main/skills/agentdrive/SKILL.md" target="_blank" rel="noopener noreferrer">SKILL.md</a>
-        <a href="https://github.com/cheese-zj/agentdrive/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+        <a href="https://github.com/cheese-zj/agentdrive/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Architecture</a>
+        <a href="https://github.com/cheese-zj/agentdrive/blob/main/skills/agentdrive/SKILL.md" target="_blank" rel="noopener noreferrer">Agent Skill</a>
       </nav>
     </div>
   </footer>
