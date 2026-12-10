@@ -1,8 +1,8 @@
 {
   // Cloudflare Workers Static Assets config for https://bayfs.app
   // Pure static assets Worker (no Worker JS invocations billed; unlimited static requests).
-  // Deploy via Cloudflare Workers Git Integration or `npx wrangler deploy`.
-  "name": "bayfs-site",
+  // Attach custom domains (bayfs.app, www.bayfs.app) in Cloudflare Dashboard -> Settings -> Domains & Routes.
+  "name": "bayfs",
   "compatibility_date": "2026-12-09",
   "build": {
     "command": "sh scripts/build-site.sh dist-site"
@@ -11,15 +11,5 @@
     "directory": "./dist-site",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
-  },
-  "routes": [
-    {
-      "pattern": "bayfs.app",
-      "custom_domain": true
-    },
-    {
-      "pattern": "www.bayfs.app",
-      "custom_domain": true
-    }
-  ]
+  }
 }
