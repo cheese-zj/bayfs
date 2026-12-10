@@ -7,12 +7,15 @@ OUT_DIR="${1:-$REPO_DIR/dist-site}"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR/assets"
 
-# Copy static site files (HTML, CSS, JS, 404, robots, sitemap, Cloudflare _headers & _redirects)
-for f in index.html 404.html styles.css app.js robots.txt sitemap.xml _headers _redirects; do
+# Copy static site files (HTML, CSS, JS, 404, robots, Cloudflare _headers & _redirects)
+for f in index.html 404.html styles.css app.js robots.txt _headers _redirects; do
   if [ -f "$REPO_DIR/site/$f" ]; then
     cp "$REPO_DIR/site/$f" "$OUT_DIR/$f"
   fi
 done
+
+# Generate multi-page SEO playbooks, comparisons, sitemap.xml, and llms.txt
+node "$REPO_DIR/scripts/generate-seo-pages.mjs" "$OUT_DIR"
 
 # Copy shared showcase media and installer script
 cp "$REPO_DIR"/assets/* "$OUT_DIR/assets/"

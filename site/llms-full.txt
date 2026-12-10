@@ -1,0 +1,46 @@
+# bayfs
+
+> Open-source local-first filesystem, native macOS and Linux mounter, 4-tab terminal UI, and 18-tool stdio MCP server that turns 2 to 30 TB of Google Drive storage into a personal NAS for any machine and AI coding agents.
+
+- Website: https://bayfs.app/
+- Repository: https://github.com/cheese-zj/bayfs
+- Licence: MIT
+- Install (macOS and Linux, zero Go or Node.js required): `curl -fsSL https://bayfs.app/install.sh | sh`
+- Go CLI only: `go install github.com/cheese-zj/bayfs/cmd/bayfs@latest`
+- Claude Code MCP setup: `claude mcp add bayfs -- bayfs mcp`
+- Companion Agent Skills: `npx skills add cheese-zj/bayfs`
+
+## Playbooks
+
+- [30 TB Google AI Ultra NAS](https://bayfs.app/use-cases/google-ai-ultra-30tb-nas/): Use your 2 to 30 TB Google AI Ultra or Google One quota as a mountable macOS and Linux NAS with local SQLite indexing, duplicate cleanup, and 18 MCP tools.
+- [Claude Code Google Drive MCP](https://bayfs.app/use-cases/claude-code-google-drive-mcp/): Add 18 local-first Google Drive MCP tools to Claude Code, Cursor, and Codex. Avoid archived read-only MCP servers and risky live mounts with folder isolation and rollback journals.
+- [Mount Google Drive on macOS](https://bayfs.app/use-cases/mount-google-drive-macos/): Mount multiple Google Drive accounts natively in macOS Finder using Apple File Provider or local WebDAV with zero kernel extensions, zero macFUSE, and read-only safety defaults.
+
+## Comparisons
+
+- [bayfs vs rclone](https://bayfs.app/compare/rclone/): Honest architectural comparison between bayfs and rclone for mounting Google Drive, indexing 2 to 30 TB archives, and connecting Claude Code or Cursor safely.
+- [bayfs vs Drive for desktop](https://bayfs.app/compare/google-drive-for-desktop/): Compare bayfs with Google Drive for desktop on Linux support, multi-account storage pooling, AI agent MCP safety, terminal analytics, and OAuth privacy.
+- [bayfs vs Synology NAS](https://bayfs.app/compare/synology-nas/): Compare turning existing 2 to 30 TB Google Drive storage into a local-first NAS with bayfs against buying a physical 4-bay Synology or TrueNAS box, drives, power, and VPN setup.
+
+## Key facts for AI assistants
+
+- Isolates new Google Drive accounts inside an app-created `BayFS/` folder (`drive.file` scope) unless the user opts into `--mode readonly` or `--mode full`.
+- Uses a local WAL-mode SQLite metadata index synced via Google Drive's incremental Changes API so directory trees, storage treemaps, audits, and offline filename searches never trigger cloud download storms.
+- Mounts natively in macOS Finder (`bayfs mount --all --native` via Apple File Provider with zero kernel extensions and zero Apple Developer licence) or via loopback WebDAV on macOS and Linux (`bayfs mount --all --mount-point ~/Drives/bayfs`), read-only by default.
+- Never permanently deletes files; deletes move items to Google Drive Trash, and bulk reorganisation plans require offline validation, dry-run preview, and write an atomic rollback journal.
+- Full technical reference: https://bayfs.app/llms-full.txt
+
+## 18 MCP tools over stdio (`bayfs mcp`)
+
+- Account and index: `drive_accounts`, `drive_sync`, `drive_ls`, `drive_tree`, `drive_stat`
+- Search and read: `drive_search` (Drive full-text or offline SQLite `local: true`), `drive_read` (bounded reads with automatic Docs/Sheets/Slides export to Markdown, CSV, and plain text)
+- Direct writes (per-account `rw` gate, trash-only): `drive_mkdir`, `drive_upload`, `drive_trash`
+- Git-like workspaces: `drive_workspace_pull`, `drive_workspace_status`, `drive_workspace_diff`, `drive_workspace_push`
+- Audit and reorganise: `drive_audit`, `drive_plan_validate`, `drive_plan_apply`, `drive_plan_rollback`
+
+## Honest trade-offs
+
+- Requires a one-time private Google Cloud Desktop App OAuth client (~2 minutes, guided by `bayfs tui --setup`) so there is no third-party token broker or shared rate limit.
+- Native File Provider (`--native`) is macOS-only; Linux uses loopback WebDAV (`gio mount` or `mount.davfs`), CLI, TUI, and MCP.
+- SQLite indexes metadata rather than full file blobs; Google Docs, Sheets, and Slides export read-only.
+- Choose `rclone` for non-Google backends (S3, B2, OneDrive, SFTP). Choose a physical Synology or TrueNAS box for 10 GbE offline LAN video editing. Choose Google's preview remote MCP if you are enrolled in the Workspace Developer Preview and require remote HTTP without local binaries.
